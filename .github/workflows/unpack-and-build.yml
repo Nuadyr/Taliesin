@@ -5,11 +5,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: unpack-and-build
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -23,7 +28,16 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Unpack Taliesin.zip"
-          git push
+          pushed=0
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              pushed=1
+              break
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          [ "$pushed" = 1 ] || { echo "Could not push after 3 attempts."; exit 1; }
       - name: Build
         run: sh build.sh
       - uses: actions/upload-artifact@v6
