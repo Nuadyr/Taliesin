@@ -12,16 +12,21 @@ public partial class MainWindow : Window
 
     public MainWindow() => InitializeComponent();
 
+    public void LoadDocument(string path)
+    {
+        var document = DocxPackage.Load(path);
+        Paragraphs.ItemsSource = document.Paragraphs();
+        _document = document;
+        SaveButton.IsEnabled = true;
+        Status.Text = $"Opened {Path.GetFileName(path)}.";
+    }
+
     private async void OnOpen(object? sender, RoutedEventArgs e) =>
         await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx] });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-            var document = DocxPackage.Load(path);
-            Paragraphs.ItemsSource = document.Paragraphs();
-            _document = document;
-            SaveButton.IsEnabled = true;
-            Status.Text = $"Opened {Path.GetFileName(path)}.";
+            LoadDocument(path);
         });
 
     private async void OnSave(object? sender, RoutedEventArgs e) =>

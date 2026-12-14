@@ -1,0 +1,59 @@
+using System.IO.Compression;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Taliesin.App;
+
+const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>The first paragraph of a test document.</w:t></w:r></w:p><w:p><w:r><w:t>The second paragraph is long enough to wrap onto another line, so the screenshot shows how text flows across the page.</w:t></w:r></w:p></w:body></w:document>""";
+const int ExpectedParagraphs = 2;
+
+var output = Directory.CreateDirectory(args.Length > default(int) ? args[default] : "screenshots").FullName;
+var sample = Path.Combine(Directory.CreateTempSubdirectory().FullName, "sample.docx");
+using (var zip = ZipFile.Open(sample, ZipArchiveMode.Create))
+{
+    using var writer = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
+    writer.Write(Xml);
+}
+
+AppBuilder.Configure<App>()
+    .UseSkia()
+    .UseHarfBuzz()
+    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+    .SetupWithoutStarting();
+
+var window = new MainWindow();
+window.Show();
+window.LoadDocument(sample);
+Check(window.FindControl<ListBox>("Paragraphs")!.ItemCount == ExpectedParagraphs, "document opens");
+var dialog = window.FindControl<IrisDialog>("Dialog")!;
+
+foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+{
+    var name = theme.ToString().ToLowerInvariant();
+    Application.Current!.RequestedThemeVariant = theme;
+    Capture($"main-{name}");
+
+    _ = dialog.ShowAsync(Tone.Brand, "Taliesin", "A word processor for Linux desktop.", "Close");
+    Dispatcher.UIThread.RunJobs();
+    Capture($"dialog-{name}");
+
+    window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+    Dispatcher.UIThread.RunJobs();
+    Check(!dialog.IsVisible, $"Escape closes the dialog ({name})");
+}
+
+Console.WriteLine($"UI checks passed. Screenshots: {output}");
+
+void Capture(string name)
+{
+    using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException($"No frame: {name}");
+    frame.Save(Path.Combine(output, $"{name}.png"));
+}
+
+static void Check(bool passed, string name)
+{
+    if (!passed) throw new InvalidOperationException($"Failed: {name}");
+}
