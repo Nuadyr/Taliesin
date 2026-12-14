@@ -1,0 +1,155 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Taliesin.App.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <x:String x:Key="AppName">Taliesin</x:String>
+      <FontFamily x:Key="TitleFont">Noto Serif, DejaVu Serif, Liberation Serif</FontFamily>
+      <StreamGeometry x:Key="IconOpen">M3 7V18A2 2 0 0 0 5 20H19A2 2 0 0 0 21 18V9A2 2 0 0 0 19 7H12L10 4H5A2 2 0 0 0 3 6Z</StreamGeometry>
+      <StreamGeometry x:Key="IconSave">M12 4V15 M7 10L12 15L17 10 M5 20H19</StreamGeometry>
+      <StreamGeometry x:Key="IconInfo">M12 11V17 M12 7V7.1 M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3</StreamGeometry>
+      <StreamGeometry x:Key="IconCheck">M5 12.5L10 17.5L19 7</StreamGeometry>
+      <StreamGeometry x:Key="IconWarning">M12 4L21 20H3Z M12 10V14 M12 17V17.1</StreamGeometry>
+      <StreamGeometry x:Key="IconHex">M32 14L48 23V41L32 50L16 41V23Z</StreamGeometry>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="SurfaceContainerHigh" Color="#E2E3E6" />
+          <SolidColorBrush x:Key="PrimaryContainer" Color="#CFCFE7" />
+          <SolidColorBrush x:Key="OnPrimaryContainer" Color="#193142" />
+          <SolidColorBrush x:Key="Error" Color="#C0262D" />
+          <SolidColorBrush x:Key="OnError" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SuccessContainer" Color="#D8F0DF" />
+          <SolidColorBrush x:Key="OnSuccessContainer" Color="#0F5C2A" />
+          <SolidColorBrush x:Key="Scrim" Color="#8F14171A" />
+          <SolidColorBrush x:Key="Primary" Color="#223D55" />
+          <SolidColorBrush x:Key="OnPrimary" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="Background" Color="#F5F6F7" />
+          <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="OnSurface" Color="#111213" />
+          <SolidColorBrush x:Key="OnSurfaceVariant" Color="#43444B" />
+          <SolidColorBrush x:Key="SurfaceContainer" Color="#EDEEF0" />
+          <SolidColorBrush x:Key="SecondaryContainer" Color="#E9EAEC" />
+          <SolidColorBrush x:Key="Outline" Color="#656672" />
+          <SolidColorBrush x:Key="OutlineVariant" Color="#D1D3D7" />
+          <SolidColorBrush x:Key="ErrorContainer" Color="#FBE4E7" />
+          <SolidColorBrush x:Key="OnErrorContainer" Color="#7A0F1F" />
+          <SolidColorBrush x:Key="Brand" Color="#1A1A1D" />
+          <SolidColorBrush x:Key="OnBrand" Color="#F5F6F7" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="SurfaceContainerHigh" Color="#2C2C30" />
+          <SolidColorBrush x:Key="PrimaryContainer" Color="#193142" />
+          <SolidColorBrush x:Key="OnPrimaryContainer" Color="#CFCFE7" />
+          <SolidColorBrush x:Key="Error" Color="#FF3333" />
+          <SolidColorBrush x:Key="OnError" Color="#111213" />
+          <SolidColorBrush x:Key="SuccessContainer" Color="#0E3318" />
+          <SolidColorBrush x:Key="OnSuccessContainer" Color="#8FE3A8" />
+          <SolidColorBrush x:Key="Scrim" Color="#8F14171A" />
+          <SolidColorBrush x:Key="Primary" Color="#BBBBDD" />
+          <SolidColorBrush x:Key="OnPrimary" Color="#111213" />
+          <SolidColorBrush x:Key="Background" Color="#111213" />
+          <SolidColorBrush x:Key="Surface" Color="#1A1A1D" />
+          <SolidColorBrush x:Key="OnSurface" Color="#CDCAC1" />
+          <SolidColorBrush x:Key="OnSurfaceVariant" Color="#BEBBB2" />
+          <SolidColorBrush x:Key="SurfaceContainer" Color="#212124" />
+          <SolidColorBrush x:Key="SecondaryContainer" Color="#2C2C30" />
+          <SolidColorBrush x:Key="Outline" Color="#888A96" />
+          <SolidColorBrush x:Key="OutlineVariant" Color="#43444B" />
+          <SolidColorBrush x:Key="ErrorContainer" Color="#330000" />
+          <SolidColorBrush x:Key="OnErrorContainer" Color="#FF6666" />
+          <SolidColorBrush x:Key="Brand" Color="#1A1A1D" />
+          <SolidColorBrush x:Key="OnBrand" Color="#F5F6F7" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Button">
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Padding" Value="24,8" />
+      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Button.outlined /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Button.outlined:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SecondaryContainer}" />
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Primary}" />
+      <Setter Property="Foreground" Value="{DynamicResource OnPrimary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Button.outlined:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SecondaryContainer}" />
+      <Setter Property="Foreground" Value="{DynamicResource Primary}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+    </Style>
+    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.88" />
+    </Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Opacity" Value="0.38" />
+    </Style>
+    <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
+    </Style>
+    <Style Selector="Path.icon">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="StrokeThickness" Value="1.8" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="Stroke" Value="{DynamicResource OnSurface}" />
+    </Style>
+    <Style Selector="Button.primary Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource OnPrimary}" />
+    </Style>
+    <Style Selector="Button.outlined Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource Primary}" />
+    </Style>
+    <Style Selector="Border.brand Path.hex">
+      <Setter Property="Fill" Value="{DynamicResource PrimaryContainer}" />
+      <Setter Property="Stroke" Value="{DynamicResource PrimaryContainer}" />
+    </Style>
+    <Style Selector="Border.brand Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource OnPrimaryContainer}" />
+    </Style>
+    <Style Selector="Border.success Path.hex">
+      <Setter Property="Fill" Value="{DynamicResource SuccessContainer}" />
+      <Setter Property="Stroke" Value="{DynamicResource SuccessContainer}" />
+    </Style>
+    <Style Selector="Border.success Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource OnSuccessContainer}" />
+    </Style>
+    <Style Selector="Border.danger Path.hex">
+      <Setter Property="Fill" Value="{DynamicResource ErrorContainer}" />
+      <Setter Property="Stroke" Value="{DynamicResource ErrorContainer}" />
+    </Style>
+    <Style Selector="Border.danger Path.icon">
+      <Setter Property="Stroke" Value="{DynamicResource OnErrorContainer}" />
+    </Style>
+  </Application.Styles>
+</Application>

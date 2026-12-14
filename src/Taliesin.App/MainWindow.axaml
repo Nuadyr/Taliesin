@@ -1,0 +1,51 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Taliesin.App"
+        x:Class="Taliesin.App.MainWindow"
+        Title="{StaticResource AppName}" Icon="/Assets/taliesin.png" Width="960" Height="720" MinWidth="480" MinHeight="360"
+        Background="{DynamicResource Background}" Foreground="{DynamicResource OnSurface}">
+  <Grid>
+  <DockPanel x:Name="Page">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Brand}" Padding="16,12">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Image Source="/Assets/taliesin.png" Width="32" Height="32" />
+        <TextBlock Text="{StaticResource AppName}" FontFamily="{StaticResource TitleFont}" VerticalAlignment="Center"
+                   FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource OnBrand}" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceContainer}" Padding="16,8">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="primary">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{StaticResource IconOpen}" />
+            <AccessText Text="_Open" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSave" Classes="outlined">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{StaticResource IconSave}" />
+            <AccessText Text="_Save a copy" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="outlined" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
+          <Path Classes="icon" Data="{StaticResource IconInfo}" />
+        </Button>
+      </StackPanel>
+    </Border>
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Open a document to start."
+               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+               Foreground="{DynamicResource OnSurfaceVariant}" />
+    <Border Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
+      <ListBox x:Name="Paragraphs" Background="Transparent" AutomationProperties.Name="Document paragraphs">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="16" LineHeight="24" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+  </DockPanel>
+  <local:IrisDialog x:Name="Dialog" IsVisible="False" />
+  </Grid>
+</Window>
