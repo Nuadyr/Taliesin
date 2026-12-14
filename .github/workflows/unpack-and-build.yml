@@ -1,0 +1,32 @@
+name: Unpack and build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Unpack zip
+        run: |
+          [ -f Taliesin.zip ] || exit 0
+          unzip -q Taliesin.zip -d "$RUNNER_TEMP/unpacked"
+          cp -a "$RUNNER_TEMP/unpacked/Taliesin/." .
+          rm Taliesin.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack Taliesin.zip"
+          git push
+      - name: Build
+        run: sh build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Taliesin-linux-x64
+          path: dist/
