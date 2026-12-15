@@ -37,13 +37,16 @@
                Foreground="{DynamicResource OnSurfaceVariant}" />
     <Border Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
-      <ListBox x:Name="Paragraphs" Background="Transparent" AutomationProperties.Name="Document paragraphs">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="16" LineHeight="24" />
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <ScrollViewer>
+        <ItemsControl x:Name="Paragraphs" AutomationProperties.Name="Document paragraphs">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:ParagraphItem">
+              <TextBox Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="16"
+                       Margin="0,0,0,8" AutomationProperties.Name="Paragraph" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
     </Border>
   </DockPanel>
   <local:IrisDialog x:Name="Dialog" IsVisible="False" />
