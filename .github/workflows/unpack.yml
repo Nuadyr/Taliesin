@@ -44,7 +44,29 @@ jobs:
       - name: Unpack and commit
         id: unpack
         run: |
-          if [ -f scripts/unpack.sh ]; then sh scripts/unpack.sh; else echo "No unpack script yet."; fi
+          echo "Zips in the repo root:"
+          for zip in *.zip; do
+            if [ -f "$zip" ]; then
+              echo "== $zip"
+              unzip -Z1 "$zip" | head -40
+            fi
+          done
+          if [ -f scripts/unpack.sh ]; then
+            sh scripts/unpack.sh
+          else
+            echo "No unpack script in the zip, so using the built-in fallback."
+            for zip in *.zip; do
+              if [ -f "$zip" ]; then
+                if unzip -Z1 "$zip" | grep -Ev '^Taliesin/' | grep -q .; then echo "$zip has files outside Taliesin/."; exit 1; fi
+                if unzip -Z1 "$zip" | grep -Eq '(^|/)\.\.(/|$)|^Taliesin/\.(git|github)(/|$)'; then echo "$zip has paths that can't be applied."; exit 1; fi
+                work=$(mktemp -d)
+                unzip -q -o "$zip" -d "$work"
+                cp -a "$work/Taliesin/." .
+                rm -- "$zip"
+                echo "Applied $zip."
+              fi
+            done
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
