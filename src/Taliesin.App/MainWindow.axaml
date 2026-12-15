@@ -14,7 +14,7 @@
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceContainer}" Padding="16,8">
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button HotKey="Ctrl+O" Click="OnOpen" Classes="outlined">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{StaticResource IconOpen}" />
@@ -30,10 +30,34 @@
         <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="outlined">
           <AccessText Text="Save _as" VerticalAlignment="Center" />
         </Button>
+        <Button x:Name="FindButton" IsEnabled="False" Click="OnFindButton" Classes="outlined"
+                ToolTip.Tip="Find and replace (Ctrl+F)" AutomationProperties.Name="Find and replace">
+          <Path Classes="icon" Data="{StaticResource IconFind}" />
+        </Button>
+        <Button x:Name="AddParagraphButton" IsEnabled="False" Click="OnAddParagraph" Classes="outlined"
+                ToolTip.Tip="Add a paragraph below (Ctrl+Enter)" AutomationProperties.Name="Add paragraph">
+          <Path Classes="icon" Data="{StaticResource IconAdd}" />
+        </Button>
+        <Button x:Name="DeleteParagraphButton" IsEnabled="False" Click="OnDeleteParagraph" Classes="outlined"
+                ToolTip.Tip="Delete this paragraph (Ctrl+Shift+Delete)" AutomationProperties.Name="Delete paragraph">
+          <Path Classes="icon" Data="{StaticResource IconDelete}" />
+        </Button>
         <Button Classes="outlined" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
           <Path Classes="icon" Data="{StaticResource IconInfo}" />
         </Button>
-      </StackPanel>
+      </WrapPanel>
+    </Border>
+    <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,0,16,8">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <TextBox x:Name="FindBox" Width="200" PlaceholderText="Find" AutomationProperties.Name="Find" />
+        <TextBox x:Name="ReplaceBox" Width="200" PlaceholderText="Replace with" AutomationProperties.Name="Replace with" />
+        <CheckBox x:Name="MatchCase" Content="Match case" VerticalAlignment="Center" />
+        <Button Classes="outlined" Padding="16,8" Click="OnFindPrevious" Content="Previous" />
+        <Button Classes="outlined" Padding="16,8" Click="OnFindNext" Content="Next" />
+        <Button Classes="outlined" Padding="16,8" Click="OnReplace" Content="Replace" />
+        <Button Classes="outlined" Padding="16,8" Click="OnReplaceAll" Content="Replace all" />
+        <Button Classes="outlined" Padding="16,8" Click="OnCloseFind" Content="Close" />
+      </WrapPanel>
     </Border>
     <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Open a document to start."
                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"

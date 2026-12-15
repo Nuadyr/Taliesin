@@ -87,6 +87,59 @@ saving.SetParagraphText(0, "Later");
 savingHistory.Record(coalesce: false);
 saving.Save(savedPath);
 Check(DocxPackage.Load(savedPath).Paragraphs()[0] == "Later", "second save in place");
+const string Ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+var editPath = Path.Combine(folder, "editing.docx");
+WriteDocx(editPath, $"<w:document {Ns}><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Hello world, hello</w:t></w:r></w:p><w:p><w:r><w:t>Second</w:t></w:r></w:p><w:p><w:r><w:drawing/></w:r></w:p></w:body></w:document>");
+static string MainXml(string docx)
+{
+    using var zipped = ZipFile.OpenRead(docx);
+    using var reader = new StreamReader(zipped.GetEntry("word/document.xml")!.Open());
+    return reader.ReadToEnd();
+}
+
+var searching = DocxPackage.Load(editPath);
+Check(searching.Find("hello", false, 0, 0, false) == (0, 0), "find ignores case");
+Check(searching.Find("hello", true, 0, 0, false) == (0, 13), "find can match case");
+Check(searching.Find("hello", false, 0, 1, false) == (0, 13), "find moves past the offset");
+Check(searching.Find("Second", true, 2, 0, false) == (1, 0), "find wraps round the document");
+Check(searching.Find("hello", false, 0, 13, true) == (0, 0), "find backwards stops before the offset");
+Check(searching.Find("hello", false, 0, 14, true) == (0, 13), "find backwards finds the later match");
+Check(searching.Find("nothing", false, 0, 0, false) is null && searching.Find("", false, 0, 0, false) is null, "no match");
+Check(searching.CountMatches("hello", false) == 2 && searching.CountMatches("hello", true) == 1, "match counts");
+
+var inserting = DocxPackage.Load(editPath);
+Check(inserting.InsertText(1, 0, 0, "X") == (1, 1) && inserting.Paragraphs()[1] == "XSecond", "single-line insert");
+Check(inserting.InsertText(0, 5, 6, "A\nB\r\nC") == (2, 1), "multi-line insert reports where it ends");
+Check(inserting.Paragraphs().SequenceEqual(["HelloA", "B", "C, hello", "XSecond", ""]), "multi-line insert makes paragraphs");
+var insertedPath = Path.Combine(folder, "inserted.docx");
+inserting.Save(insertedPath);
+Check(MainXml(insertedPath).Split("<w:b />").Length == 4, "new paragraphs keep the formatting");
+
+var replacing = DocxPackage.Load(editPath);
+Check(replacing.ReplaceAll("zzz", "x", true) == 0 && !replacing.IsDirty, "replace all with no match changes nothing");
+Check(replacing.ReplaceAll("hello", "Hi", false) == 2 && replacing.Paragraphs()[0] == "Hi world, Hi", "replace all");
+var mixedPath = Path.Combine(folder, "mixed.docx");
+WriteDocx(mixedPath, $"<w:document {Ns}><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">Bold </w:t></w:r><w:r><w:t>plain</w:t></w:r></w:p></w:body></w:document>");
+var mixed = DocxPackage.Load(mixedPath);
+mixed.ReplaceText(0, 5, 5, "mixed");
+var mixedOut = Path.Combine(folder, "mixed-out.docx");
+mixed.Save(mixedOut);
+Check(mixed.Paragraphs()[0] == "Bold mixed" && MainXml(mixedOut).Split("<w:r>").Length == 3, "replacing inside one run keeps both runs");
+mixed.ReplaceText(0, 3, 4, "X");
+Check(mixed.Paragraphs()[0] == "BolXxed", "replacing across runs");
+
+var deleting = DocxPackage.Load(editPath);
+Check(!deleting.DeleteParagraph(2), "a picture paragraph can't be deleted");
+Check(deleting.DeleteParagraph(1) && deleting.Paragraphs().SequenceEqual(["Hello world, hello", ""]), "a text paragraph is deleted");
+deleting.DeleteParagraphs(0, 1);
+Check(deleting.Paragraphs().Count == 1 && !deleting.Paragraphs()[0].Contains('H'), "deleting everything leaves the picture paragraph, emptied");
+var cellPath = Path.Combine(folder, "cell.docx");
+WriteDocx(cellPath, $"<w:document {Ns}><w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Only</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:body></w:document>");
+var cell = DocxPackage.Load(cellPath);
+Check(!cell.DeleteParagraph(0) && !cell.DeleteParagraph(1), "a table cell's only paragraph and the paragraph closing a table stay");
+var lone = DocxPackage.Load(mergePath);
+lone.DeleteParagraphs(0, 2);
+Check(lone.Paragraphs().Count == 2, "paragraphs that can't go are kept");
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 

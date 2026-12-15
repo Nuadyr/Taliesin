@@ -8,6 +8,9 @@
       <StreamGeometry x:Key="IconOpen">M3 7V18A2 2 0 0 0 5 20H19A2 2 0 0 0 21 18V9A2 2 0 0 0 19 7H12L10 4H5A2 2 0 0 0 3 6Z</StreamGeometry>
       <StreamGeometry x:Key="IconSave">M12 4V15 M7 10L12 15L17 10 M5 20H19</StreamGeometry>
       <StreamGeometry x:Key="IconInfo">M12 11V17 M12 7V7.1 M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3</StreamGeometry>
+      <StreamGeometry x:Key="IconFind">M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4 M16 16L21 21</StreamGeometry>
+      <StreamGeometry x:Key="IconAdd">M12 5V19 M5 12H19</StreamGeometry>
+      <StreamGeometry x:Key="IconDelete">M4 7H20 M9 7V4H15V7 M6 7L7 20H17L18 7</StreamGeometry>
       <StreamGeometry x:Key="IconCheck">M5 12.5L10 17.5L19 7</StreamGeometry>
       <StreamGeometry x:Key="IconWarning">M12 4L21 20H3Z M12 10V14 M12 17V17.1</StreamGeometry>
       <StreamGeometry x:Key="IconHex">M32 14L48 23V41L32 50L16 41V23Z</StreamGeometry>
@@ -115,6 +118,15 @@
     </Style>
     <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
+    </Style>
+    <Style Selector="TextBox.docselected /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    </Style>
+    <Style Selector="TextBox.docselected:pointerover /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    </Style>
+    <Style Selector="TextBox.docselected:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
     </Style>
     <Style Selector="Path.icon">
       <Setter Property="Width" Value="24" />

@@ -30,7 +30,8 @@ AppBuilder.Configure<App>()
 var window = new MainWindow();
 window.Show();
 window.LoadDocument(sample);
-var boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+var dialog = window.FindControl<IrisDialog>("Dialog")!;
+var boxes = Boxes();
 Check(boxes.Count == ExpectedParagraphs, "document opens");
 const string Typed = "Typed";
 boxes[default].Focus();
@@ -40,14 +41,14 @@ Check(window.HasEdits, "typing edits the document");
 boxes[default].CaretIndex = Typed.Length;
 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
 Dispatcher.UIThread.RunJobs();
-boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+boxes = Boxes();
 Check(boxes.Count == ExpectedParagraphs + 1, "Enter splits the paragraph");
 Check(boxes[1].Text == FirstParagraph, "text after the caret moves down");
 boxes[1].Focus();
 boxes[1].CaretIndex = default;
 window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
 Dispatcher.UIThread.RunJobs();
-boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+boxes = Boxes();
 Check(boxes.Count == ExpectedParagraphs, "Backspace joins the paragraphs");
 Check(boxes[default].Text == Typed + FirstParagraph, "joined text is in order");
 
@@ -55,7 +56,7 @@ void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.Cont
 {
     window.KeyPressQwerty(key, modifiers);
     Dispatcher.UIThread.RunJobs();
-    boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+    boxes = Boxes();
 }
 
 Press(PhysicalKey.Z);
@@ -80,7 +81,44 @@ Check(dialog.IsVisible, "closing with unsaved edits asks first");
 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 Dispatcher.UIThread.RunJobs();
 Check(!dialog.IsVisible && window.IsVisible, "Keep editing leaves the window open");
-var dialog = window.FindControl<IrisDialog>("Dialog")!;
+
+// Editing: paste, add and delete paragraphs, select all, find and replace.
+boxes = Boxes();
+boxes[default].Focus();
+boxes[default].CaretIndex = default;
+window.PasteText(boxes[default], "Line one\nLine two");
+boxes = Boxes();
+Check(boxes.Count == ExpectedParagraphs + 1 && boxes[1].Text!.StartsWith("Line two"), "paste with a line break adds a paragraph");
+window.AddParagraphAfter(1);
+boxes = Boxes();
+Check(boxes.Count == ExpectedParagraphs + 2 && boxes[2].Text == string.Empty, "a paragraph is added below");
+window.DeleteParagraph(2);
+boxes = Boxes();
+Check(boxes.Count == ExpectedParagraphs + 1, "a paragraph is deleted");
+
+boxes[default].Focus();
+boxes[default].SelectAll();
+Press(PhysicalKey.A);
+Check(boxes.All(b => b.Classes.Contains("docselected")), "Ctrl+A twice selects the whole document");
+Press(PhysicalKey.Delete, RawInputModifiers.None);
+Check(boxes.Count == 1 && boxes[default].Text == string.Empty, "Delete clears a whole-document selection");
+Press(PhysicalKey.Z);
+Check(boxes.Count == ExpectedParagraphs + 1 && boxes[default].Text == "Line one", "undo brings the document back");
+
+var find = window.FindControl<TextBox>("FindBox")!;
+var replace = window.FindControl<TextBox>("ReplaceBox")!;
+find.Text = "line";
+Check(window.FindNext(false), "find locates a match");
+boxes = Boxes();
+Check(boxes[default].SelectionStart == default(int) && boxes[default].SelectionEnd == "line".Length, "the match is selected");
+replace.Text = "Row";
+window.ReplaceCurrent();
+boxes = Boxes();
+Check(boxes[default].Text == "Row one", "replace changes the selected match");
+Check(boxes[1].SelectionEnd - boxes[1].SelectionStart == "line".Length, "replace moves on to the next match");
+find.Text = "Row";
+replace.Text = "Line";
+Check(window.ReplaceAllMatches() == 1 && Boxes()[default].Text == "Line one", "replace all");
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 {
@@ -98,6 +136,9 @@ foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 }
 
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
+
+List<TextBox> Boxes() =>
+    window.GetVisualDescendants().OfType<TextBox>().Where(b => b.DataContext is ParagraphItem).ToList();
 
 void Capture(string name)
 {
