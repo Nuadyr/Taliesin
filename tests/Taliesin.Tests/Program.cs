@@ -52,6 +52,24 @@ using (var zipped = ZipFile.OpenRead(mergedOut))
     Check(xml.Split("<w:sectPr").Length == 2, "section break kept once");
     Check(xml.Split("<w:b />").Length == 2, "bold on the first run kept");
 }
+var undoable = DocxPackage.Load(source);
+var history = new EditHistory(undoable);
+undoable.SetParagraphText(0, "A");
+history.Record(coalesce: false);
+undoable.SetParagraphText(0, "AB");
+history.Record(coalesce: true);
+undoable.SplitParagraph(0, 1);
+history.Record(coalesce: false);
+Check(undoable.Paragraphs().SequenceEqual(["A", "B", ""]), "edits applied");
+Check(history.Undo() && undoable.Paragraphs().SequenceEqual(["AB", ""]), "undo the split");
+Check(history.Undo() && undoable.Paragraphs()[0] == "One\tTwo" && !undoable.IsDirty, "typing undoes in one step, back to clean");
+Check(!history.Undo() && !history.CanUndo, "nothing left to undo");
+Check(history.Redo() && history.Redo() && undoable.Paragraphs().Count == 3, "redo both steps");
+Check(!history.Redo() && !history.CanRedo, "nothing left to redo");
+history.Undo();
+undoable.SetParagraphText(0, "New");
+history.Record(coalesce: false);
+Check(!history.CanRedo, "a new edit clears redo");
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 

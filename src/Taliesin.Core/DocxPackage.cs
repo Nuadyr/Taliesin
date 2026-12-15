@@ -12,7 +12,7 @@ public sealed class DocxPackage
     private static readonly XNamespace Strict = "http://purl.oclc.org/ooxml/wordprocessingml/main";
 
     private readonly List<(string Name, byte[] Data)> _parts;
-    private readonly XDocument _main;
+    private XDocument _main;
     private readonly XNamespace _w;
 
     private DocxPackage(List<(string Name, byte[] Data)> parts)
@@ -24,6 +24,16 @@ public sealed class DocxPackage
     }
 
     public bool IsDirty { get; private set; }
+
+    public byte[] Snapshot() => Serialise();
+
+    /// <summary>Puts the document text back to a snapshot. <paramref name="dirty"/> says whether it differs from the file on disk.</summary>
+    public void Restore(byte[] snapshot, bool dirty)
+    {
+        using var stream = new MemoryStream(snapshot);
+        _main = XDocument.Load(stream, LoadOptions.PreserveWhitespace);
+        IsDirty = dirty;
+    }
 
     public static DocxPackage Load(string path)
     {

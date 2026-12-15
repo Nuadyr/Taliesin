@@ -49,6 +49,22 @@ Dispatcher.UIThread.RunJobs();
 boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
 Check(boxes.Count == ExpectedParagraphs, "Backspace joins the paragraphs");
 Check(boxes[default].Text == Typed + FirstParagraph, "joined text is in order");
+
+void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.Control)
+{
+    window.KeyPressQwerty(key, modifiers);
+    Dispatcher.UIThread.RunJobs();
+    boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+}
+
+Press(PhysicalKey.Z);
+Check(boxes.Count == ExpectedParagraphs + 1, "undo reverses the join");
+Press(PhysicalKey.Z);
+Check(boxes.Count == ExpectedParagraphs && boxes[default].Text == Typed + FirstParagraph, "undo reverses the split");
+Press(PhysicalKey.Z);
+Check(boxes[default].Text == FirstParagraph && !window.HasEdits, "undo reverses the typing");
+Press(PhysicalKey.Y);
+Check(boxes[default].Text == Typed + FirstParagraph, "redo brings the typing back");
 var dialog = window.FindControl<IrisDialog>("Dialog")!;
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

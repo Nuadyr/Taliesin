@@ -11,7 +11,10 @@ public partial class MainWindow : Window
 {
     private static readonly FilePickerFileType Docx = new("Word document") { Patterns = ["*.docx"] };
     private const string MainPart = "word/document.xml";
+    private const int NoParagraph = -1;
     private DocxPackage? _document;
+    private EditHistory? _history;
+    private int _lastTyped = NoParagraph;
 
     public bool HasEdits => _document?.IsDirty == true;
 
@@ -25,6 +28,8 @@ public partial class MainWindow : Window
     {
         var document = DocxPackage.Load(path);
         _document = document;
+        _history = new EditHistory(document);
+        _lastTyped = NoParagraph;
         ShowParagraphs();
         SaveButton.IsEnabled = true;
         Status.Text = $"Opened {Path.GetFileName(path)}.";
@@ -34,7 +39,7 @@ public partial class MainWindow : Window
     {
         if (_document is null) return;
         var document = _document;
-        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text)).ToList();
+        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text, OnTextEdited)).ToList();
         if (focusIndex is not { } target) return;
         Paragraphs.UpdateLayout();
         var box = Paragraphs.GetVisualDescendants().OfType<TextBox>().ElementAtOrDefault(target);
@@ -44,13 +49,51 @@ public partial class MainWindow : Window
         box.BringIntoView();
     }
 
+    private void OnTextEdited(int index)
+    {
+        _history?.Record(coalesce: index == _lastTyped);
+        _lastTyped = index;
+    }
+
+    private void StructureChanged()
+    {
+        _history?.Record(coalesce: false);
+        _lastTyped = NoParagraph;
+    }
+
+    private void Step(bool undo, TextBox? from)
+    {
+        if (_history is null) return;
+        var index = (from?.DataContext as ParagraphItem)?.Index ?? default;
+        var caret = from?.CaretIndex ?? default;
+        _lastTyped = NoParagraph;
+        var moved = undo ? _history.Undo() : _history.Redo();
+        if (!moved)
+        {
+            Status.Text = undo ? "Nothing to undo." : "Nothing to redo.";
+            return;
+        }
+        var last = Math.Max(default(int), _document!.Paragraphs().Count - 1);
+        ShowParagraphs(Math.Clamp(index, default(int), last), caret);
+        Status.Text = undo ? "Undone." : "Redone.";
+    }
+
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_document is null || e.Source is not TextBox { DataContext: ParagraphItem item } box) return;
+        if (_document is null) return;
+        var box = e.Source as TextBox;
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && (e.Key == Key.Z || e.Key == Key.Y))
+        {
+            e.Handled = true;
+            Step(undo: e.Key == Key.Z && !e.KeyModifiers.HasFlag(KeyModifiers.Shift), box);
+            return;
+        }
+        if (box is not { DataContext: ParagraphItem item }) return;
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
             _document.SplitParagraph(item.Index, box.CaretIndex);
+            StructureChanged();
             ShowParagraphs(item.Index + 1);
             Status.Text = "Paragraph split.";
         }
@@ -59,6 +102,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             if (_document.MergeWithPrevious(item.Index) is { } joinAt)
             {
+                StructureChanged();
                 ShowParagraphs(item.Index - 1, joinAt);
                 Status.Text = "Paragraphs joined.";
             }

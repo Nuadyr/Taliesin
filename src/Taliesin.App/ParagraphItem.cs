@@ -3,7 +3,7 @@ using Taliesin.Core;
 namespace Taliesin.App;
 
 /// <summary>One editable paragraph; typing writes straight through to the document.</summary>
-public sealed class ParagraphItem(DocxPackage document, int index, string text)
+public sealed class ParagraphItem(DocxPackage document, int index, string text, Action<int> edited)
 {
     public int Index => index;
 
@@ -17,6 +17,7 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text)
             if (_text == value) return;
             _text = value;
             document.SetParagraphText(index, value);
+            edited(index);
         }
     }
 }
