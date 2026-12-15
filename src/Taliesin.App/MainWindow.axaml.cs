@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Taliesin.Core;
@@ -8,17 +10,48 @@ namespace Taliesin.App;
 public partial class MainWindow : Window
 {
     private static readonly FilePickerFileType Docx = new("Word document") { Patterns = ["*.docx"] };
+    private const string MainPart = "word/document.xml";
     private DocxPackage? _document;
 
-    public MainWindow() => InitializeComponent();
+    public bool HasEdits => _document?.IsDirty == true;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+    }
 
     public void LoadDocument(string path)
     {
         var document = DocxPackage.Load(path);
-        Paragraphs.ItemsSource = document.Paragraphs();
         _document = document;
+        ShowParagraphs();
         SaveButton.IsEnabled = true;
         Status.Text = $"Opened {Path.GetFileName(path)}.";
+    }
+
+    private void ShowParagraphs(int? focusIndex = null)
+    {
+        if (_document is null) return;
+        var document = _document;
+        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text)).ToList();
+        if (focusIndex is not { } target) return;
+        Paragraphs.UpdateLayout();
+        var box = Paragraphs.GetVisualDescendants().OfType<TextBox>().ElementAtOrDefault(target);
+        if (box is null) return;
+        box.Focus();
+        box.CaretIndex = default;
+        box.BringIntoView();
+    }
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || _document is null) return;
+        if (e.Source is not TextBox { DataContext: ParagraphItem item } box) return;
+        e.Handled = true;
+        _document.SplitParagraph(item.Index, box.CaretIndex);
+        ShowParagraphs(item.Index + 1);
+        Status.Text = "Paragraph split.";
     }
 
     private async void OnOpen(object? sender, RoutedEventArgs e) =>
@@ -36,10 +69,10 @@ public partial class MainWindow : Window
             if (_document is null || file?.TryGetLocalPath() is not { } path) return;
             _document.Save(path);
             var changed = _document.Differences(DocxPackage.Load(path));
-            var matches = changed.Count == default;
-            Status.Text = matches ? "Saved. All parts match." : $"Saved, but these parts differ: {string.Join(", ", changed)}";
+            var matches = changed.Count == default || (_document.IsDirty && changed.SequenceEqual([MainPart]));
+            Status.Text = matches ? _document.IsDirty ? "Saved. Only the text part changed." : "Saved. All parts match." : $"Saved, but these parts differ: {string.Join(", ", changed)}";
             await ShowDialog(matches ? Tone.Success : Tone.Danger, matches ? "Copy saved" : "Copy differs",
-                matches ? "All parts match the original." : "Keep your original. Some parts changed.", "Done");
+                matches ? _document.IsDirty ? "Your edits are saved. Everything else is unchanged." : "All parts match the original." : "Keep your original. Some parts changed.", "Done");
         });
 
     private async void OnAbout(object? sender, RoutedEventArgs e) =>

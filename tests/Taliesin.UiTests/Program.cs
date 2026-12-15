@@ -5,10 +5,12 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Taliesin.App;
 
 const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>The first paragraph of a test document.</w:t></w:r></w:p><w:p><w:r><w:t>The second paragraph is long enough to wrap onto another line, so the screenshot shows how text flows across the page.</w:t></w:r></w:p></w:body></w:document>""";
 const int ExpectedParagraphs = 2;
+const string FirstParagraph = "The first paragraph of a test document.";
 
 var output = Directory.CreateDirectory(args.Length > default(int) ? args[default] : "screenshots").FullName;
 var sample = Path.Combine(Directory.CreateTempSubdirectory().FullName, "sample.docx");
@@ -27,7 +29,19 @@ AppBuilder.Configure<App>()
 var window = new MainWindow();
 window.Show();
 window.LoadDocument(sample);
-Check(window.FindControl<ListBox>("Paragraphs")!.ItemCount == ExpectedParagraphs, "document opens");
+var boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+Check(boxes.Count == ExpectedParagraphs, "document opens");
+const string Typed = "Typed";
+boxes[default].Focus();
+window.KeyTextInput(Typed);
+Dispatcher.UIThread.RunJobs();
+Check(window.HasEdits, "typing edits the document");
+boxes[default].CaretIndex = Typed.Length;
+window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+Dispatcher.UIThread.RunJobs();
+boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+Check(boxes.Count == ExpectedParagraphs + 1, "Enter splits the paragraph");
+Check(boxes[1].Text == FirstParagraph, "text after the caret moves down");
 var dialog = window.FindControl<IrisDialog>("Dialog")!;
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

@@ -12,13 +12,23 @@ public sealed class DocxPackage
     private static readonly XNamespace Strict = "http://purl.oclc.org/ooxml/wordprocessingml/main";
 
     private readonly List<(string Name, byte[] Data)> _parts;
+    private readonly XDocument _main;
+    private readonly XNamespace _w;
 
-    private DocxPackage(List<(string, byte[])> parts) => _parts = parts;
+    private DocxPackage(List<(string Name, byte[] Data)> parts)
+    {
+        _parts = parts;
+        using var stream = new MemoryStream(parts.First(p => p.Name == MainPart).Data);
+        _main = XDocument.Load(stream, LoadOptions.PreserveWhitespace);
+        _w = _main.Root!.Name.Namespace == Strict ? Strict : Transitional;
+    }
+
+    public bool IsDirty { get; private set; }
 
     public static DocxPackage Load(string path)
     {
         using var zip = ZipFile.OpenRead(path);
-        var parts = new List<(string, byte[])>();
+        var parts = new List<(string Name, byte[] Data)>();
         foreach (var entry in zip.Entries)
         {
             using var source = entry.Open();
@@ -26,19 +36,54 @@ public sealed class DocxPackage
             source.CopyTo(buffer);
             parts.Add((entry.FullName, buffer.ToArray()));
         }
-        var package = new DocxPackage(parts);
-        return package._parts.Any(p => p.Name == MainPart)
-            ? package
+        return parts.Any(p => p.Name == MainPart)
+            ? new DocxPackage(parts)
             : throw new InvalidDataException($"Not a supported .docx: {MainPart} is missing.");
     }
 
-    public IReadOnlyList<string> Paragraphs()
+    public IReadOnlyList<string> Paragraphs() => ParagraphElements().Select(Text).ToList();
+
+    /// <summary>Replaces a paragraph's text. Paragraph properties and the first text run's formatting are kept.</summary>
+    public void SetParagraphText(int index, string text)
     {
-        using var stream = new MemoryStream(_parts.First(p => p.Name == MainPart).Data);
-        var root = XDocument.Load(stream, LoadOptions.PreserveWhitespace).Root!;
-        var w = root.Name.Namespace == Strict ? Strict : Transitional;
-        root.Descendants(XName.Get("Fallback", CompatibilityNs)).Remove();
-        return root.Descendants(w + "p").Select(p => Text(p, w)).ToList();
+        var paragraph = ParagraphElements()[index];
+        var runs = TextRuns(paragraph);
+        if (runs.Count == default)
+        {
+            var created = new XElement(_w + "r");
+            paragraph.Add(created);
+            runs.Add(created);
+        }
+        foreach (var run in runs)
+        {
+            run.Elements().Where(IsContent).Remove();
+            if (run != runs[0] && !run.HasElements) run.Remove();
+        }
+        runs[0].Add(Content(text));
+        IsDirty = true;
+    }
+
+    /// <summary>Splits a paragraph at a character offset. The new paragraph copies the paragraph and first-run formatting.</summary>
+    public void SplitParagraph(int index, int offset)
+    {
+        var paragraph = ParagraphElements()[index];
+        var text = Text(paragraph);
+        var at = Math.Clamp(offset, default, text.Length);
+        var runFormat = TextRuns(paragraph).FirstOrDefault()?.Element(_w + "rPr");
+        var created = new XElement(_w + "p");
+        if (paragraph.Element(_w + "pPr") is { } format)
+        {
+            var copy = new XElement(format);
+            copy.Elements(_w + "sectPr").Remove();
+            created.Add(copy);
+        }
+        var run = new XElement(_w + "r");
+        if (runFormat is not null) run.Add(new XElement(runFormat));
+        run.Add(Content(text[at..]));
+        created.Add(run);
+        SetParagraphText(index, text[..at]);
+        paragraph.AddAfterSelf(created);
+        IsDirty = true;
     }
 
     public void Save(string path)
@@ -50,8 +95,9 @@ public sealed class DocxPackage
             {
                 foreach (var (name, data) in _parts)
                 {
+                    var bytes = IsDirty && name == MainPart ? Serialise() : data;
                     using var target = zip.CreateEntry(name).Open();
-                    target.Write(data);
+                    target.Write(bytes);
                 }
             }
             File.Move(temporary, path, overwrite: true);
@@ -72,11 +118,38 @@ public sealed class DocxPackage
             .ToList();
     }
 
-    private static string Text(XElement paragraph, XNamespace w) => string.Concat(
-        paragraph.Descendants()
-            .Where(e => e.Ancestors(w + "p").First() == paragraph && e.Parent?.Name == w + "r")
-            .Select(e => e.Name == w + "t" ? e.Value
-                : e.Name == w + "tab" ? "\t"
-                : e.Name == w + "br" ? "\n"
-                : string.Empty));
+    private byte[] Serialise()
+    {
+        using var buffer = new MemoryStream();
+        _main.Save(buffer, SaveOptions.DisableFormatting);
+        return buffer.ToArray();
+    }
+
+    private List<XElement> ParagraphElements() => _main.Root!.Descendants(_w + "p")
+        .Where(p => !p.Ancestors(XName.Get("Fallback", CompatibilityNs)).Any()).ToList();
+
+    private List<XElement> TextRuns(XElement paragraph) => paragraph.Descendants(_w + "r")
+        .Where(r => r.Ancestors(_w + "p").First() == paragraph && r.Elements().Any(IsContent)).ToList();
+
+    private bool IsContent(XElement e) => e.Name == _w + "t" || e.Name == _w + "tab" || e.Name == _w + "br";
+
+    private IEnumerable<XElement> Content(string text)
+    {
+        var lines = text.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i > default(int)) yield return new XElement(_w + "br");
+            var tabs = lines[i].Split('\t');
+            for (var j = 0; j < tabs.Length; j++)
+            {
+                if (j > default(int)) yield return new XElement(_w + "tab");
+                if (tabs[j].Length > default(int))
+                    yield return new XElement(_w + "t", new XAttribute(XNamespace.Xml + "space", "preserve"), tabs[j]);
+            }
+        }
+    }
+
+    private string Text(XElement paragraph) => string.Concat(
+        TextRuns(paragraph).SelectMany(r => r.Elements().Where(IsContent))
+            .Select(e => e.Name == _w + "t" ? e.Value : e.Name == _w + "tab" ? "\t" : "\n"));
 }
