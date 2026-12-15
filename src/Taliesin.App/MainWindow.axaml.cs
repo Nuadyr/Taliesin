@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         _lastTyped = NoParagraph;
         _current = default;
         ShowParagraphs();
+        FormatBar.IsEnabled = true;
         FindButton.IsEnabled = true;
         AddParagraphButton.IsEnabled = true;
         DeleteParagraphButton.IsEnabled = true;
@@ -67,7 +68,9 @@ public partial class MainWindow : Window
         if (_document is null) return;
         var document = _document;
         _allSelected = false;
-        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text, OnTextEdited)).ToList();
+        RefreshPage();
+        var formats = document.Formats();
+        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text, OnTextEdited, formats[index])).ToList();
         if (focusIndex is not { } target) return;
         Paragraphs.UpdateLayout();
         var box = Boxes().ElementAtOrDefault(target);
@@ -153,6 +156,12 @@ public partial class MainWindow : Window
             return;
         }
         if (!inDocument) return;
+
+        if (ctrl && FormatKey(e.Key, shift))
+        {
+            e.Handled = true;
+            return;
+        }
 
         if (_allSelected)
         {

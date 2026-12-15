@@ -74,13 +74,12 @@ public sealed class DocxPackage
         IsDirty = true;
     }
 
-    /// <summary>Splits a paragraph at a character offset. The new paragraph copies the paragraph and first-run formatting.</summary>
+    /// <summary>Splits a paragraph at a character offset. Each run keeps its formatting; the new paragraph copies the paragraph formatting.</summary>
     public void SplitParagraph(int index, int offset)
     {
         var paragraph = ParagraphElements()[index];
         var text = Text(paragraph);
         var at = Math.Clamp(offset, default, text.Length);
-        var runFormat = TextRuns(paragraph).FirstOrDefault()?.Element(_w + "rPr");
         var created = new XElement(_w + "p");
         if (paragraph.Element(_w + "pPr") is { } format)
         {
@@ -88,11 +87,40 @@ public sealed class DocxPackage
             copy.Elements(_w + "sectPr").Remove();
             created.Add(copy);
         }
-        var run = new XElement(_w + "r");
-        if (runFormat is not null) run.Add(new XElement(runFormat));
-        run.Add(Content(text[at..]));
-        created.Add(run);
-        SetParagraphText(index, text[..at]);
+        if (paragraph.Elements().All(e => e.Name == _w + "pPr" || e.Name == _w + "r"))
+        {
+            SplitAt(paragraph, at);
+            var first = RunSpans(paragraph).Where(s => s.End > s.Start && s.Start >= at).Select(s => s.Run).FirstOrDefault();
+            var runFormat = (first ?? TextRuns(paragraph).LastOrDefault())?.Element(_w + "rPr");
+            if (first is not null)
+            {
+                var moving = first.NodesAfterSelf().ToList();
+                first.Remove();
+                created.Add(first);
+                foreach (var node in moving)
+                {
+                    node.Remove();
+                    created.Add(node);
+                }
+            }
+            else
+            {
+                var run = new XElement(_w + "r");
+                if (runFormat is not null) run.Add(new XElement(runFormat));
+                created.Add(run);
+            }
+            if (!paragraph.Elements(_w + "r").Any() && runFormat is not null)
+                paragraph.Add(new XElement(_w + "r", new XElement(runFormat)));
+        }
+        else
+        {
+            var runFormat = TextRuns(paragraph).FirstOrDefault()?.Element(_w + "rPr");
+            var run = new XElement(_w + "r");
+            if (runFormat is not null) run.Add(new XElement(runFormat));
+            run.Add(Content(text[at..]));
+            created.Add(run);
+            SetParagraphText(index, text[..at]);
+        }
         paragraph.AddAfterSelf(created);
         IsDirty = true;
     }
@@ -177,18 +205,13 @@ public sealed class DocxPackage
         var current = Text(ParagraphElements()[index]);
         start = Math.Clamp(start, default, current.Length);
         length = Math.Clamp(length, default, current.Length - start);
-        var before = current[..start];
-        var after = current[(start + length)..];
-        if (lines.Length == 1)
-        {
-            SetParagraphText(index, before + lines[0] + after);
-            return (index, before.Length + lines[0].Length);
-        }
-        SetParagraphText(index, before + lines[0]);
+        ReplaceText(index, start, length, lines[0]);
+        if (lines.Length == 1) return (index, start + lines[0].Length);
+        SplitParagraph(index, start + lines[0].Length);
         for (var k = 1; k < lines.Length; k++)
         {
-            SplitParagraph(index + k - 1, int.MaxValue);
-            SetParagraphText(index + k, lines[k] + (k == lines.Length - 1 ? after : string.Empty));
+            ReplaceText(index + k, default, default, lines[k]);
+            if (k < lines.Length - 1) SplitParagraph(index + k, lines[k].Length);
         }
         return (index + lines.Length - 1, lines[^1].Length);
     }
@@ -235,16 +258,62 @@ public sealed class DocxPackage
         return total;
     }
 
-    /// <summary>Replaces one stretch of text. When it sits inside a single piece of text its run keeps its formatting.</summary>
+    /// <summary>Replaces one stretch of text (or inserts, when length is 0). Runs outside the stretch keep their formatting.</summary>
     public void ReplaceText(int index, int start, int length, string replacement)
     {
         var paragraph = ParagraphElements()[index];
         var text = Text(paragraph);
         start = Math.Clamp(start, default, text.Length);
         length = Math.Clamp(length, default, text.Length - start);
-        if (!TryReplaceInOneElement(paragraph, start, length, replacement))
+        if (length == default && replacement.Length == default) return;
+        if (!TryReplaceInOneElement(paragraph, start, length, replacement) && !TryReplaceAcrossRuns(paragraph, start, length, replacement))
             SetParagraphText(index, text[..start] + replacement + text[(start + length)..]);
         IsDirty = true;
+    }
+
+    /// <summary>Sets a paragraph's text to match what was typed, changing only the part that differs so formatting elsewhere survives.</summary>
+    public void EditParagraphText(int index, string text)
+    {
+        var old = Text(ParagraphElements()[index]);
+        if (old == text) return;
+        var limit = Math.Min(old.Length, text.Length);
+        var prefix = 0;
+        while (prefix < limit && old[prefix] == text[prefix]) prefix++;
+        var suffix = 0;
+        while (suffix < limit - prefix && old[old.Length - 1 - suffix] == text[text.Length - 1 - suffix]) suffix++;
+        ReplaceText(index, prefix, old.Length - prefix - suffix, text[prefix..(text.Length - suffix)]);
+    }
+
+    private bool TryReplaceAcrossRuns(XElement paragraph, int start, int length, string replacement)
+    {
+        if (length > default(int))
+        {
+            SplitAt(paragraph, start + length);
+            SplitAt(paragraph, start);
+            var covered = RunSpans(paragraph).Where(s => s.End > s.Start && s.Start >= start && s.End <= start + length).Select(s => s.Run).ToList();
+            if (covered.Count == default) return false;
+            foreach (var run in covered) run.Elements().Where(IsContent).ToList().ForEach(e => e.Remove());
+            covered[0].Add(Content(replacement).ToList());
+            foreach (var run in covered.Skip(replacement.Length > default(int) ? 1 : 0))
+                if (run.Elements().All(e => e.Name == _w + "rPr")) run.Remove();
+            return true;
+        }
+        SplitText(paragraph, start);
+        var elements = TextRuns(paragraph).SelectMany(r => r.Elements().Where(IsContent)).ToList();
+        var position = 0;
+        foreach (var element in elements)
+        {
+            var size = element.Name == _w + "t" ? element.Value.Length : 1;
+            if (size > default(int) && position + size == start)
+            {
+                element.AddAfterSelf(Content(replacement).ToList());
+                return true;
+            }
+            position += size;
+        }
+        if (start != default || elements.Count == default) return false;
+        elements[0].AddBeforeSelf(Content(replacement).ToList());
+        return true;
     }
 
     /// <summary>Replaces every match and returns how many there were.</summary>
@@ -266,7 +335,7 @@ public sealed class DocxPackage
 
     private bool TryReplaceInOneElement(XElement paragraph, int start, int length, string replacement)
     {
-        if (length == default || replacement.Contains('\n') || replacement.Contains('\t')) return false;
+        if (replacement.Contains('\n') || replacement.Contains('\t')) return false;
         var offset = 0;
         foreach (var element in TextRuns(paragraph).SelectMany(r => r.Elements().Where(IsContent)))
         {
@@ -322,6 +391,264 @@ public sealed class DocxPackage
         return mine.Keys.Union(theirs.Keys)
             .Where(n => !mine.TryGetValue(n, out var a) || !theirs.TryGetValue(n, out var b) || !a.SequenceEqual(b))
             .ToList();
+    }
+
+    // ---- Formatting ----
+
+    private static readonly string[] RunOrder =
+    [
+        "rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "strike", "dstrike", "outline", "shadow", "emboss", "imprint",
+        "noProof", "snapToGrid", "vanish", "webHidden", "color", "spacing", "w", "kern", "position", "sz", "szCs", "highlight", "u",
+        "effect", "bdr", "shd", "fitText", "vertAlign", "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath"
+    ];
+
+    private static readonly string[] ParagraphOrder =
+    [
+        "pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr", "suppressLineNumbers", "pBdr", "shd", "tabs",
+        "suppressAutoHyphens", "kinsoku", "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd",
+        "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents", "suppressOverlap", "jc", "textDirection", "textAlignment",
+        "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"
+    ];
+
+    private static readonly string[] SectionOrder =
+    [
+        "headerReference", "footerReference", "footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType",
+        "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg", "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange"
+    ];
+
+    private const int DefaultHalfPoints = 22;
+    private const int SmallestHalfPoints = 8;
+    private const int LargestHalfPoints = 144;
+
+    private static int Rank(string[] order, string name)
+    {
+        var at = Array.IndexOf(order, name);
+        return at < default(int) ? int.MaxValue : at;
+    }
+
+    /// <summary>Adds a child in the position the file format requires, so Word accepts the result.</summary>
+    private static void PutInOrder(XElement parent, XElement child, string[] order)
+    {
+        var rank = Rank(order, child.Name.LocalName);
+        var before = parent.Elements().FirstOrDefault(e => Rank(order, e.Name.LocalName) > rank);
+        if (before is null) parent.Add(child);
+        else before.AddBeforeSelf(child);
+    }
+
+    private static string FormatName(RunFormat kind) => kind switch { RunFormat.Bold => "b", RunFormat.Italic => "i", _ => "u" };
+
+    private bool IsOn(XElement e) => e.Attribute(_w + "val")?.Value is not ("0" or "false" or "off" or "none");
+
+    private bool Has(XElement run, RunFormat kind) => run.Element(_w + "rPr")?.Element(_w + FormatName(kind)) is { } e && IsOn(e);
+
+    private int? HalfPointsOf(XElement run) =>
+        int.TryParse(run.Element(_w + "rPr")?.Element(_w + "sz")?.Attribute(_w + "val")?.Value, out var value) ? value : null;
+
+    private XElement RunProperties(XElement run)
+    {
+        if (run.Element(_w + "rPr") is { } existing) return existing;
+        var created = new XElement(_w + "rPr");
+        run.AddFirst(created);
+        return created;
+    }
+
+    /// <summary>Each run with the text offsets it covers.</summary>
+    private List<(XElement Run, int Start, int End)> RunSpans(XElement paragraph)
+    {
+        var spans = new List<(XElement Run, int Start, int End)>();
+        var position = 0;
+        foreach (var run in TextRuns(paragraph))
+        {
+            var begin = position;
+            foreach (var e in run.Elements().Where(IsContent)) position += e.Name == _w + "t" ? e.Value.Length : 1;
+            spans.Add((run, begin, position));
+        }
+        return spans;
+    }
+
+    /// <summary>Splits a piece of text in two when the offset falls inside it.</summary>
+    private void SplitText(XElement paragraph, int offset)
+    {
+        var position = 0;
+        foreach (var element in TextRuns(paragraph).SelectMany(r => r.Elements().Where(IsContent)).ToList())
+        {
+            var size = element.Name == _w + "t" ? element.Value.Length : 1;
+            if (element.Name == _w + "t" && offset > position && offset < position + size)
+            {
+                var value = element.Value;
+                var cut = offset - position;
+                element.Value = value[..cut];
+                element.SetAttributeValue(XNamespace.Xml + "space", "preserve");
+                element.AddAfterSelf(new XElement(_w + "t", new XAttribute(XNamespace.Xml + "space", "preserve"), value[cut..]));
+                return;
+            }
+            position += size;
+        }
+    }
+
+    /// <summary>Makes the offset a run boundary, so formatting can start or stop exactly there.</summary>
+    private void SplitAt(XElement paragraph, int offset)
+    {
+        if (offset <= default(int)) return;
+        SplitText(paragraph, offset);
+        var position = 0;
+        foreach (var element in TextRuns(paragraph).SelectMany(r => r.Elements().Where(IsContent)).ToList())
+        {
+            var size = element.Name == _w + "t" ? element.Value.Length : 1;
+            if (size > default(int) && position == offset)
+            {
+                var run = element.Parent!;
+                if (element.ElementsBeforeSelf().Any(e => e.Name != _w + "rPr"))
+                {
+                    var created = new XElement(_w + "r", run.Attributes());
+                    if (run.Element(_w + "rPr") is { } properties) created.Add(new XElement(properties));
+                    var moving = element.NodesAfterSelf().ToList();
+                    element.Remove();
+                    created.Add(element);
+                    foreach (var node in moving)
+                    {
+                        node.Remove();
+                        created.Add(node);
+                    }
+                    run.AddAfterSelf(created);
+                }
+                return;
+            }
+            position += size;
+        }
+    }
+
+    private (XElement Paragraph, int Start, int End) Bounds(int index, int start, int end)
+    {
+        var paragraph = ParagraphElements()[index];
+        var total = Text(paragraph).Length;
+        start = Math.Clamp(start, default, total);
+        return (paragraph, start, Math.Clamp(end, start, total));
+    }
+
+    /// <summary>True when every character in the range has the formatting.</summary>
+    public bool IsFormatted(int index, int start, int end, RunFormat kind)
+    {
+        var (paragraph, lo, hi) = Bounds(index, start, end);
+        var spans = RunSpans(paragraph).Where(s => s.End > s.Start && s.Start < hi && s.End > lo).ToList();
+        return spans.Count > default(int) && spans.All(s => Has(s.Run, kind));
+    }
+
+    /// <summary>Turns bold, italic or underline on or off for a range of a paragraph's text.</summary>
+    public void SetFormat(int index, int start, int end, RunFormat kind, bool on)
+    {
+        var (paragraph, lo, hi) = Bounds(index, start, end);
+        if (lo == hi) return;
+        SplitAt(paragraph, hi);
+        SplitAt(paragraph, lo);
+        foreach (var span in RunSpans(paragraph).Where(s => s.End > s.Start && s.Start >= lo && s.End <= hi))
+        {
+            var properties = RunProperties(span.Run);
+            properties.Element(_w + FormatName(kind))?.Remove();
+            var value = on ? (kind == RunFormat.Underline ? "single" : null) : (kind == RunFormat.Underline ? "none" : "0");
+            var element = new XElement(_w + FormatName(kind));
+            if (value is not null) element.SetAttributeValue(_w + "val", value);
+            PutInOrder(properties, element, RunOrder);
+        }
+        IsDirty = true;
+    }
+
+    /// <summary>Makes the text in a range bigger or smaller by a number of half-points (2 = one point).</summary>
+    public void ChangeFontSize(int index, int start, int end, int deltaHalfPoints)
+    {
+        var (paragraph, lo, hi) = Bounds(index, start, end);
+        if (lo == hi) return;
+        SplitAt(paragraph, hi);
+        SplitAt(paragraph, lo);
+        foreach (var span in RunSpans(paragraph).Where(s => s.End > s.Start && s.Start >= lo && s.End <= hi))
+        {
+            var size = Math.Clamp((HalfPointsOf(span.Run) ?? DefaultHalfPoints) + deltaHalfPoints, SmallestHalfPoints, LargestHalfPoints);
+            var properties = RunProperties(span.Run);
+            properties.Element(_w + "sz")?.Remove();
+            PutInOrder(properties, new XElement(_w + "sz", new XAttribute(_w + "val", size)), RunOrder);
+        }
+        IsDirty = true;
+    }
+
+    /// <summary>Aligns a paragraph: "left", "center", "right" or "both" (justified).</summary>
+    public void SetAlignment(int index, string align)
+    {
+        var paragraph = ParagraphElements()[index];
+        var properties = paragraph.Element(_w + "pPr");
+        if (properties is null)
+        {
+            properties = new XElement(_w + "pPr");
+            paragraph.AddFirst(properties);
+        }
+        properties.Element(_w + "jc")?.Remove();
+        var value = _w == Strict ? align switch { "left" => "start", "right" => "end", _ => align } : align;
+        PutInOrder(properties, new XElement(_w + "jc", new XAttribute(_w + "val", value)), ParagraphOrder);
+        IsDirty = true;
+    }
+
+    /// <summary>How each paragraph looks as a whole, for showing it on screen.</summary>
+    public IReadOnlyList<ParagraphFormat> Formats() => ParagraphElements().Select(Format).ToList();
+
+    private ParagraphFormat Format(XElement paragraph)
+    {
+        var runs = RunSpans(paragraph).Where(s => s.End > s.Start).Select(s => s.Run).ToList();
+        var align = paragraph.Element(_w + "pPr")?.Element(_w + "jc")?.Attribute(_w + "val")?.Value switch
+        {
+            "center" => "center",
+            "right" or "end" => "right",
+            "both" or "distribute" => "both",
+            _ => "left"
+        };
+        var sizes = runs.Select(HalfPointsOf).Distinct().ToList();
+        return new ParagraphFormat(
+            align,
+            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Bold)),
+            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Italic)),
+            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Underline)),
+            sizes.Count == 1 ? sizes[0] : null);
+    }
+
+    // ---- Page layout ----
+
+    /// <summary>The paper size and margins of the document's final section. Missing values read as US Letter with one-inch margins.</summary>
+    public PageSetup GetPage()
+    {
+        var section = _main.Root!.Element(_w + "body")?.Element(_w + "sectPr");
+        var size = section?.Element(_w + "pgSz");
+        var margin = section?.Element(_w + "pgMar");
+        int Read(XElement? e, string name, int fallback) => int.TryParse(e?.Attribute(_w + name)?.Value, out var value) ? value : fallback;
+        return new PageSetup(Read(size, "w", 12240), Read(size, "h", 15840), Read(margin, "top", 1440), Read(margin, "right", 1440), Read(margin, "bottom", 1440), Read(margin, "left", 1440));
+    }
+
+    public void SetPage(PageSetup page)
+    {
+        var body = _main.Root!.Element(_w + "body") ?? throw new InvalidDataException("The document has no body.");
+        var section = body.Element(_w + "sectPr");
+        if (section is null)
+        {
+            section = new XElement(_w + "sectPr");
+            body.Add(section);
+        }
+        var size = section.Element(_w + "pgSz");
+        if (size is null)
+        {
+            size = new XElement(_w + "pgSz");
+            PutInOrder(section, size, SectionOrder);
+        }
+        size.SetAttributeValue(_w + "w", page.Width);
+        size.SetAttributeValue(_w + "h", page.Height);
+        size.SetAttributeValue(_w + "orient", page.Landscape ? "landscape" : null);
+        var margin = section.Element(_w + "pgMar");
+        if (margin is null)
+        {
+            margin = new XElement(_w + "pgMar", new XAttribute(_w + "header", 720), new XAttribute(_w + "footer", 720), new XAttribute(_w + "gutter", 0));
+            PutInOrder(section, margin, SectionOrder);
+        }
+        margin.SetAttributeValue(_w + "top", page.Top);
+        margin.SetAttributeValue(_w + "right", page.Right);
+        margin.SetAttributeValue(_w + "bottom", page.Bottom);
+        margin.SetAttributeValue(_w + "left", page.Left);
+        IsDirty = true;
     }
 
     private byte[] Serialise()

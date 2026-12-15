@@ -11,6 +11,11 @@
       <StreamGeometry x:Key="IconFind">M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4 M16 16L21 21</StreamGeometry>
       <StreamGeometry x:Key="IconAdd">M12 5V19 M5 12H19</StreamGeometry>
       <StreamGeometry x:Key="IconDelete">M4 7H20 M9 7V4H15V7 M6 7L7 20H17L18 7</StreamGeometry>
+      <StreamGeometry x:Key="IconAlignLeft">M4 6H20 M4 10H14 M4 14H20 M4 18H14</StreamGeometry>
+      <StreamGeometry x:Key="IconAlignCenter">M4 6H20 M7 10H17 M4 14H20 M7 18H17</StreamGeometry>
+      <StreamGeometry x:Key="IconAlignRight">M4 6H20 M10 10H20 M4 14H20 M10 18H20</StreamGeometry>
+      <StreamGeometry x:Key="IconAlignJustify">M4 6H20 M4 10H20 M4 14H20 M4 18H20</StreamGeometry>
+      <StreamGeometry x:Key="IconPage">M6 3H14L19 8V21H6Z M14 3V8H19</StreamGeometry>
       <StreamGeometry x:Key="IconCheck">M5 12.5L10 17.5L19 7</StreamGeometry>
       <StreamGeometry x:Key="IconWarning">M12 4L21 20H3Z M12 10V14 M12 17V17.1</StreamGeometry>
       <StreamGeometry x:Key="IconHex">M32 14L48 23V41L32 50L16 41V23Z</StreamGeometry>

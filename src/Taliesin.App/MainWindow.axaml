@@ -47,6 +47,75 @@
         </Button>
       </WrapPanel>
     </Border>
+    <Border x:Name="FormatBar" DockPanel.Dock="Top" IsEnabled="False" Background="{DynamicResource SurfaceContainer}" Padding="16,0,16,8">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="BoldButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnBold"
+                ToolTip.Tip="Bold (Ctrl+B)" AutomationProperties.Name="Bold">
+          <TextBlock Text="B" FontWeight="Bold" />
+        </Button>
+        <Button x:Name="ItalicButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnItalic"
+                ToolTip.Tip="Italic (Ctrl+I)" AutomationProperties.Name="Italic">
+          <TextBlock Text="I" FontStyle="Italic" />
+        </Button>
+        <Button x:Name="UnderlineButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnUnderline"
+                ToolTip.Tip="Underline (Ctrl+U)" AutomationProperties.Name="Underline">
+          <TextBlock Text="U" TextDecorations="Underline" />
+        </Button>
+        <Button x:Name="SmallerButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnSmaller"
+                ToolTip.Tip="Smaller text (Ctrl+[)" AutomationProperties.Name="Smaller text">
+          <TextBlock Text="A−" />
+        </Button>
+        <Button x:Name="LargerButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnLarger"
+                ToolTip.Tip="Larger text (Ctrl+])" AutomationProperties.Name="Larger text">
+          <TextBlock Text="A+" />
+        </Button>
+        <Button x:Name="LeftButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnAlignLeft"
+                ToolTip.Tip="Align left (Ctrl+L)" AutomationProperties.Name="Align left">
+          <Path Classes="icon" Data="{StaticResource IconAlignLeft}" />
+        </Button>
+        <Button x:Name="CenterButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnAlignCenter"
+                ToolTip.Tip="Centre (Ctrl+E)" AutomationProperties.Name="Centre">
+          <Path Classes="icon" Data="{StaticResource IconAlignCenter}" />
+        </Button>
+        <Button x:Name="RightButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnAlignRight"
+                ToolTip.Tip="Align right (Ctrl+R)" AutomationProperties.Name="Align right">
+          <Path Classes="icon" Data="{StaticResource IconAlignRight}" />
+        </Button>
+        <Button x:Name="JustifyButton" Focusable="False" Classes="outlined" Padding="16,8" Click="OnAlignJustify"
+                ToolTip.Tip="Justify (Ctrl+J)" AutomationProperties.Name="Justify">
+          <Path Classes="icon" Data="{StaticResource IconAlignJustify}" />
+        </Button>
+        <Button Classes="outlined" Padding="16,8" Click="OnPageButton" ToolTip.Tip="Page setup" AutomationProperties.Name="Page setup">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icon" Data="{StaticResource IconPage}" />
+            <TextBlock Text="Page" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </WrapPanel>
+    </Border>
+    <Border x:Name="PageBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,0,16,8">
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <TextBlock Text="Paper" VerticalAlignment="Center" />
+        <ComboBox x:Name="PaperBox" Width="120" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Paper size">
+          <ComboBoxItem Content="Letter" />
+          <ComboBoxItem Content="A4" />
+          <ComboBoxItem Content="Legal" />
+        </ComboBox>
+        <TextBlock Text="Orientation" VerticalAlignment="Center" />
+        <ComboBox x:Name="OrientationBox" Width="140" SelectionChanged="OnPageChanged" AutomationProperties.Name="Orientation">
+          <ComboBoxItem Content="Portrait" />
+          <ComboBoxItem Content="Landscape" />
+        </ComboBox>
+        <TextBlock Text="Margins" VerticalAlignment="Center" />
+        <ComboBox x:Name="MarginBox" Width="170" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Margins">
+          <ComboBoxItem Content="Normal (1 in)" />
+          <ComboBoxItem Content="Narrow (0.5 in)" />
+          <ComboBoxItem Content="Moderate (0.75 in)" />
+          <ComboBoxItem Content="Wide (1.5 in)" />
+        </ComboBox>
+        <Button Classes="outlined" Padding="16,8" Click="OnPageButton" Content="Close" />
+      </WrapPanel>
+    </Border>
     <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,0,16,8">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <TextBox x:Name="FindBox" Width="200" PlaceholderText="Find" AutomationProperties.Name="Find" />
@@ -62,13 +131,14 @@
     <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Open a document to start."
                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                Foreground="{DynamicResource OnSurfaceVariant}" />
-    <Border Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
+    <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
       <ScrollViewer>
         <ItemsControl x:Name="Paragraphs" AutomationProperties.Name="Document paragraphs">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:ParagraphItem">
-              <TextBox Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="16"
+              <TextBox Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
+                       TextAlignment="{Binding Align}" FontWeight="{Binding Weight}" FontStyle="{Binding Style}"
                        Margin="0,0,0,8" AutomationProperties.Name="Paragraph" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>

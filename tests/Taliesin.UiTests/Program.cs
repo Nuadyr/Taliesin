@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -119,6 +120,36 @@ Check(boxes[1].SelectionEnd - boxes[1].SelectionStart == "line".Length, "replace
 find.Text = "Row";
 replace.Text = "Line";
 Check(window.ReplaceAllMatches() == 1 && Boxes()[default].Text == "Line one", "replace all");
+
+// Formatting and page layout.
+boxes = Boxes();
+boxes[default].Focus();
+boxes[default].Select(default, 4);
+Press(PhysicalKey.B);
+Check(Boxes()[default].FontWeight == FontWeight.Normal, "a partly bold paragraph isn't drawn bold");
+Boxes()[default].Focus();
+Boxes()[default].SelectAll();
+Press(PhysicalKey.B);
+Check(Boxes()[default].FontWeight == FontWeight.Bold, "Ctrl+B on the whole paragraph draws it bold");
+Press(PhysicalKey.E);
+Check(Boxes()[default].TextAlignment == TextAlignment.Center, "Ctrl+E centres the paragraph");
+Press(PhysicalKey.Z);
+Press(PhysicalKey.Z);
+Press(PhysicalKey.Z);
+Check(Boxes()[default].FontWeight == FontWeight.Normal && Boxes()[default].TextAlignment == TextAlignment.Left, "undo reverses formatting");
+var paper = window.FindControl<ComboBox>("PaperBox")!;
+var orientation = window.FindControl<ComboBox>("OrientationBox")!;
+var pageBorder = window.FindControl<Border>("PageBorder")!;
+Check(pageBorder.MaxWidth == 816, "the page starts at Letter width");
+orientation.SelectedIndex = 1;
+Dispatcher.UIThread.RunJobs();
+Check(pageBorder.MaxWidth == 1056 && window.HasEdits, "landscape widens the page");
+paper.SelectedIndex = 1;
+Dispatcher.UIThread.RunJobs();
+Check(Math.Abs(pageBorder.MaxWidth - 16838 / 15.0) < 0.01, "A4 landscape sets the page width");
+Press(PhysicalKey.Z);
+Press(PhysicalKey.Z);
+Check(pageBorder.MaxWidth == 816 && orientation.SelectedIndex == 0, "undo reverses page layout");
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 {
