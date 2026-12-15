@@ -1,0 +1,63 @@
+name: Unpack uploaded zip
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: unpack
+  cancel-in-progress: false
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show the repo root
+        run: ls -la
+
+      - name: Fetch unpack tools from an uploaded zip
+        run: |
+          # The tools live inside the zip the first time, so take them from there.
+          for zip in *.zip; do
+            [ -f "$zip" ] || continue
+            mkdir -p "$RUNNER_TEMP/boot"
+            unzip -o -q "$zip" 'Taliesin/scripts/*' 'Taliesin/tests/unpack-test.sh' -d "$RUNNER_TEMP/boot" || true
+          done
+          if [ -d "$RUNNER_TEMP/boot/Taliesin" ]; then
+            mkdir -p scripts tests
+            cp -a "$RUNNER_TEMP/boot/Taliesin/." .
+          fi
+
+      - name: Test the unpack script
+        run: |
+          if [ -f tests/unpack-test.sh ]; then sh tests/unpack-test.sh; else echo "No unpack tests yet."; fi
+
+      - name: Unpack and commit
+        id: unpack
+        run: |
+          if [ -f scripts/unpack.sh ]; then sh scripts/unpack.sh; else echo "No unpack script yet."; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          if ! git diff --cached --quiet; then
+            git commit -m "Unpack uploaded zip"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          if ls ./*.zip >/dev/null 2>&1; then echo "A zip is still in the repo root."; exit 1; fi
+
+      - name: Start CI on the unpacked code
+        if: steps.unpack.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main
