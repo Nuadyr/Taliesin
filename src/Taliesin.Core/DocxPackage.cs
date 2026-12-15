@@ -86,6 +86,36 @@ public sealed class DocxPackage
         IsDirty = true;
     }
 
+    /// <summary>
+    /// Joins a paragraph onto the one above, keeping every run's formatting.
+    /// Returns where the join sits in the upper paragraph's text, or null when joining isn't safe
+    /// (first paragraph, a table or other content between them, or non-text content such as pictures).
+    /// </summary>
+    public int? MergeWithPrevious(int index)
+    {
+        if (index <= default(int)) return null;
+        var paragraphs = ParagraphElements();
+        var paragraph = paragraphs[index];
+        var previous = paragraphs[index - 1];
+        var plain = paragraph.Elements().All(e => e.Name == _w + "pPr" || (e.Name == _w + "r" && e.Elements().All(IsRunText)));
+        if (!plain || paragraph.ElementsBeforeSelf().LastOrDefault() != previous) return null;
+
+        var joinAt = Text(previous).Length;
+        if (paragraph.Element(_w + "pPr")?.Element(_w + "sectPr") is { } section)
+        {
+            var format = previous.Element(_w + "pPr") ?? new XElement(_w + "pPr");
+            if (format.Parent is null) previous.AddFirst(format);
+            format.Elements(_w + "sectPr").Remove();
+            format.Add(new XElement(section));
+        }
+        previous.Add(paragraph.Elements(_w + "r"));
+        paragraph.Remove();
+        IsDirty = true;
+        return joinAt;
+    }
+
+    private bool IsRunText(XElement e) => e.Name == _w + "rPr" || IsContent(e);
+
     public void Save(string path)
     {
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";

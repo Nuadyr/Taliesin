@@ -30,7 +30,7 @@ public partial class MainWindow : Window
         Status.Text = $"Opened {Path.GetFileName(path)}.";
     }
 
-    private void ShowParagraphs(int? focusIndex = null)
+    private void ShowParagraphs(int? focusIndex = null, int caret = default)
     {
         if (_document is null) return;
         var document = _document;
@@ -40,18 +40,30 @@ public partial class MainWindow : Window
         var box = Paragraphs.GetVisualDescendants().OfType<TextBox>().ElementAtOrDefault(target);
         if (box is null) return;
         box.Focus();
-        box.CaretIndex = default;
+        box.CaretIndex = caret;
         box.BringIntoView();
     }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || _document is null) return;
-        if (e.Source is not TextBox { DataContext: ParagraphItem item } box) return;
-        e.Handled = true;
-        _document.SplitParagraph(item.Index, box.CaretIndex);
-        ShowParagraphs(item.Index + 1);
-        Status.Text = "Paragraph split.";
+        if (_document is null || e.Source is not TextBox { DataContext: ParagraphItem item } box) return;
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            _document.SplitParagraph(item.Index, box.CaretIndex);
+            ShowParagraphs(item.Index + 1);
+            Status.Text = "Paragraph split.";
+        }
+        else if (e.Key == Key.Back && box.CaretIndex == default && box.SelectionStart == box.SelectionEnd && item.Index > default(int))
+        {
+            e.Handled = true;
+            if (_document.MergeWithPrevious(item.Index) is { } joinAt)
+            {
+                ShowParagraphs(item.Index - 1, joinAt);
+                Status.Text = "Paragraphs joined.";
+            }
+            else Status.Text = "Can't join these paragraphs. Something other than plain text is in the way.";
+        }
     }
 
     private async void OnOpen(object? sender, RoutedEventArgs e) =>

@@ -42,6 +42,13 @@ Dispatcher.UIThread.RunJobs();
 boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
 Check(boxes.Count == ExpectedParagraphs + 1, "Enter splits the paragraph");
 Check(boxes[1].Text == FirstParagraph, "text after the caret moves down");
+boxes[1].Focus();
+boxes[1].CaretIndex = default;
+window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+Dispatcher.UIThread.RunJobs();
+boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+Check(boxes.Count == ExpectedParagraphs, "Backspace joins the paragraphs");
+Check(boxes[default].Text == Typed + FirstParagraph, "joined text is in order");
 var dialog = window.FindControl<IrisDialog>("Dialog")!;
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

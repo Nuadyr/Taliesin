@@ -5,14 +5,7 @@ const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wor
 var folder = Directory.CreateTempSubdirectory().FullName;
 var source = Path.Combine(folder, "in.docx");
 var copy = Path.Combine(folder, "out.docx");
-using (var zip = ZipFile.Open(source, ZipArchiveMode.Create))
-{
-    foreach (var (name, body) in new[] { ("word/document.xml", Xml), ("custom/unknown.bin", "keep me") })
-    {
-        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
-        writer.Write(body);
-    }
-}
+WriteDocx(source, Xml, ("custom/unknown.bin", "keep me"));
 
 var original = DocxPackage.Load(source);
 original.Save(copy);
@@ -43,10 +36,36 @@ using (var zipped = ZipFile.OpenRead(splitPath))
     Check(xml.Split("<w:sectPr").Length == 2, "section break not duplicated");
     Check(xml.Split("<w:jc").Length == 3, "paragraph formatting copied");
 }
+var mergePath = Path.Combine(folder, "merge.docx");
+WriteDocx(mergePath, "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>B</w:t></w:r></w:p><w:p><w:r><w:drawing/></w:r></w:p></w:body></w:document>");
+var merging = DocxPackage.Load(mergePath);
+Check(merging.MergeWithPrevious(0) is null, "first paragraph can't merge");
+Check(merging.MergeWithPrevious(2) is null, "picture paragraph refuses to merge");
+Check(merging.MergeWithPrevious(1) == "A".Length, "merge reports the join position");
+Check(merging.Paragraphs().SequenceEqual(["AB", ""]), "merged text");
+var mergedOut = Path.Combine(folder, "merged.docx");
+merging.Save(mergedOut);
+using (var zipped = ZipFile.OpenRead(mergedOut))
+{
+    using var reader = new StreamReader(zipped.GetEntry("word/document.xml")!.Open());
+    var xml = reader.ReadToEnd();
+    Check(xml.Split("<w:sectPr").Length == 2, "section break kept once");
+    Check(xml.Split("<w:b />").Length == 2, "bold on the first run kept");
+}
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 
 static void Check(bool passed, string name)
 {
     if (!passed) throw new InvalidOperationException($"Failed: {name}");
+}
+
+static void WriteDocx(string path, string document, params (string Name, string Body)[] extra)
+{
+    using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+    foreach (var (name, body) in extra.Prepend(("word/document.xml", document)))
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+        writer.Write(body);
+    }
 }
