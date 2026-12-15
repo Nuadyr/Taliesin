@@ -11,11 +11,18 @@ public enum Tone { Brand, Success, Danger }
 
 public partial class IrisDialog : UserControl
 {
-    private TaskCompletionSource? _closed;
+    private TaskCompletionSource<bool>? _closed;
 
     public IrisDialog() => InitializeComponent();
 
-    public Task ShowAsync(Tone tone, string title, string body, string action)
+    public async Task ShowAsync(Tone tone, string title, string body, string action) =>
+        await Open(tone, title, body, action, secondary: null);
+
+    /// <summary>Two choices, safe one first and filled. Returns true when the second (outlined) choice is picked.</summary>
+    public Task<bool> AskAsync(Tone tone, string title, string body, string safe, string other) =>
+        Open(tone, title, body, safe, other);
+
+    private Task<bool> Open(Tone tone, string title, string body, string action, string? secondary)
     {
         Card.Classes.Set("brand", tone == Tone.Brand);
         Card.Classes.Set("success", tone == Tone.Success);
@@ -26,7 +33,9 @@ public partial class IrisDialog : UserControl
         Body.Text = body;
         Action.Content = action;
         AutomationProperties.SetName(Card, $"{title}. {body}");
-        _closed = new TaskCompletionSource();
+        Secondary.IsVisible = secondary is not null;
+        Secondary.Content = secondary;
+        _closed = new TaskCompletionSource<bool>();
         IsVisible = true;
         Dispatcher.UIThread.Post(() => Action.Focus(NavigationMethod.Tab));
         return _closed.Task;
@@ -37,14 +46,16 @@ public partial class IrisDialog : UserControl
         base.OnKeyDown(e);
         if (e.Key != Key.Escape) return;
         e.Handled = true;
-        Close();
+        Close(chosenSecond: false);
     }
 
-    private void OnAction(object? sender, RoutedEventArgs e) => Close();
+    private void OnAction(object? sender, RoutedEventArgs e) => Close(chosenSecond: false);
 
-    private void Close()
+    private void OnSecondary(object? sender, RoutedEventArgs e) => Close(chosenSecond: true);
+
+    private void Close(bool chosenSecond)
     {
         IsVisible = false;
-        _closed?.TrySetResult();
+        _closed?.TrySetResult(chosenSecond);
     }
 }

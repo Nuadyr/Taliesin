@@ -4,16 +4,21 @@ namespace Taliesin.Core;
 public sealed class EditHistory
 {
     private const int MaxSteps = 100;
+    private const int NoState = -1;
 
     private readonly DocxPackage _document;
     private readonly List<byte[]> _states;
     private int _current;
+    private int _savedAt;
 
     public EditHistory(DocxPackage document)
     {
         _document = document;
         _states = [document.Snapshot()];
     }
+
+    /// <summary>Call after the document is saved. Undoing or redoing back to this point counts as unchanged.</summary>
+    public void MarkSaved() => _savedAt = _current;
 
     public bool CanUndo => _current > default(int);
 
@@ -23,7 +28,8 @@ public sealed class EditHistory
     public void Record(bool coalesce)
     {
         _states.RemoveRange(_current + 1, _states.Count - _current - 1);
-        if (coalesce && _current > default(int))
+        if (_savedAt > _current) _savedAt = NoState;
+        if (coalesce && _current > default(int) && _current != _savedAt)
         {
             _states[_current] = _document.Snapshot();
             return;
@@ -34,6 +40,7 @@ public sealed class EditHistory
         {
             _states.RemoveAt(default);
             _current--;
+            _savedAt--;
         }
     }
 
@@ -46,7 +53,7 @@ public sealed class EditHistory
         var target = _current + step;
         if (target < default(int) || target >= _states.Count) return false;
         _current = target;
-        _document.Restore(_states[_current], dirty: _current != default(int));
+        _document.Restore(_states[_current], dirty: _current != _savedAt);
         return true;
     }
 }

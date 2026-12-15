@@ -15,17 +15,20 @@
     </Border>
     <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceContainer}" Padding="16,8">
       <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="primary">
+        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="outlined">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{StaticResource IconOpen}" />
             <AccessText Text="_Open" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSave" Classes="outlined">
+        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="primary">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icon" Data="{StaticResource IconSave}" />
-            <AccessText Text="_Save a copy" VerticalAlignment="Center" />
+            <AccessText Text="_Save" VerticalAlignment="Center" />
           </StackPanel>
+        </Button>
+        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="outlined">
+          <AccessText Text="Save _as" VerticalAlignment="Center" />
         </Button>
         <Button Classes="outlined" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
           <Path Classes="icon" Data="{StaticResource IconInfo}" />

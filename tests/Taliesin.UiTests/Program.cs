@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Taliesin.App;
+using Taliesin.Core;
 
 const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>The first paragraph of a test document.</w:t></w:r></w:p><w:p><w:r><w:t>The second paragraph is long enough to wrap onto another line, so the screenshot shows how text flows across the page.</w:t></w:r></w:p></w:body></w:document>""";
 const int ExpectedParagraphs = 2;
@@ -65,6 +66,20 @@ Press(PhysicalKey.Z);
 Check(boxes[default].Text == FirstParagraph && !window.HasEdits, "undo reverses the typing");
 Press(PhysicalKey.Y);
 Check(boxes[default].Text == Typed + FirstParagraph, "redo brings the typing back");
+
+window.SaveInPlace().GetAwaiter().GetResult();
+Check(!window.HasEdits, "Save clears the unsaved mark");
+Check(DocxPackage.Load(sample).Paragraphs()[default] == Typed + FirstParagraph, "Save writes into the original file");
+
+boxes[default].Focus();
+window.KeyTextInput("!");
+Check(window.HasEdits && window.Title!.StartsWith('•'), "typing marks the title as unsaved");
+window.Close();
+Dispatcher.UIThread.RunJobs();
+Check(dialog.IsVisible, "closing with unsaved edits asks first");
+window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+Dispatcher.UIThread.RunJobs();
+Check(!dialog.IsVisible && window.IsVisible, "Keep editing leaves the window open");
 var dialog = window.FindControl<IrisDialog>("Dialog")!;
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

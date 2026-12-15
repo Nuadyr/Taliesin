@@ -126,6 +126,15 @@ public sealed class DocxPackage
 
     private bool IsRunText(XElement e) => e.Name == _w + "rPr" || IsContent(e);
 
+    /// <summary>Marks the current text as what is on disk, so later comparisons start from here.</summary>
+    public void Commit()
+    {
+        if (!IsDirty) return;
+        var at = _parts.FindIndex(p => p.Name == MainPart);
+        _parts[at] = (MainPart, Serialise());
+        IsDirty = false;
+    }
+
     public void Save(string path)
     {
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";

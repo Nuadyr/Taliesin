@@ -17,6 +17,8 @@
                    Foreground="{DynamicResource OnSurfaceVariant}" />
         <Button x:Name="Action" Classes="primary" MinHeight="44" HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center" Click="OnAction" />
+        <Button x:Name="Secondary" Classes="outlined" MinHeight="44" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center" IsVisible="False" Click="OnSecondary" />
       </StackPanel>
     </Border>
   </Border>
