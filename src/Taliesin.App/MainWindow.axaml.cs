@@ -1,8 +1,10 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Taliesin.Core;
 
 namespace Taliesin.App;
@@ -19,12 +21,30 @@ public partial class MainWindow : Window
     private int _lastTyped = NoParagraph;
     private int _current;
     private bool _allSelected;
+    private readonly VersionStore _versions;
+    private readonly RecoveryStore _recovery;
+    private readonly bool _offerRecovery;
+    private readonly DispatcherTimer _autosave = new() { Interval = TimeSpan.FromSeconds(AutosaveSeconds) };
+    private string _recoveryId = RecoveryStore.NewId();
+
+    private const int AutosaveSeconds = 30;
+    private const string UntitledName = "Untitled";
 
     public bool HasEdits => _document?.IsDirty == true;
 
-    public MainWindow()
+    public MainWindow() : this(new VersionStore(AppData.Versions()), new RecoveryStore(AppData.Recovery()), offerRecovery: true)
     {
+    }
+
+    /// <summary>For tests: keeps history and recovery copies in the given stores, and doesn't offer to recover earlier work.</summary>
+    public MainWindow(VersionStore versions, RecoveryStore recovery, bool offerRecovery)
+    {
+        _versions = versions;
+        _recovery = recovery;
+        _offerRecovery = offerRecovery;
         InitializeComponent();
+        _autosave.Tick += (_, _) => Autosave();
+        _autosave.Start();
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
@@ -40,6 +60,7 @@ public partial class MainWindow : Window
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (HistoryPanel.IsVisible) return;
         RememberSelection();
         if (_allSelected) SelectDocument(false);
     }
@@ -49,8 +70,30 @@ public partial class MainWindow : Window
     public void LoadDocument(string path)
     {
         var document = DocxPackage.Load(path);
+        Attach(document, path, unsaved: false, $"Opened {Path.GetFileName(path)}.");
+        // Keep the file as first opened, so there is always a version to go back to.
+        Record("keep the original", () =>
+        {
+            if (!_versions.HasHistory(path)) _versions.Add(path, File.ReadAllBytes(path), kind: VersionKind.Original);
+        });
+    }
+
+    /// <summary>Starts an empty document of the usual paper size for the user's country. It is saved with Save, which asks for a name.</summary>
+    public void NewDocument()
+    {
+        var letter = DocxPackage.UsesLetterPaper(RegionInfo.CurrentRegion.TwoLetterISORegionName);
+        Attach(DocxPackage.CreateBlank(letter), null, unsaved: false, "New document. Start typing; Save asks for a name.");
+        Boxes().FirstOrDefault()?.Focus();
+    }
+
+    /// <summary>Makes a package the open document. <paramref name="unsaved"/> is for one that doesn't match any file on disk (recovered or restored work).</summary>
+    private void Attach(DocxPackage document, string? path, bool unsaved, string status)
+    {
+        DeleteRecoveryCopy();
+        _recoveryId = RecoveryStore.NewId();
+        if (unsaved) document.MarkDirty();
         _document = document;
-        _history = new EditHistory(document);
+        _history = new EditHistory(document, startsSaved: !unsaved);
         _path = path;
         _lastTyped = NoParagraph;
         _current = default;
@@ -62,8 +105,9 @@ public partial class MainWindow : Window
         DeleteParagraphButton.IsEnabled = true;
         SaveButton.IsEnabled = true;
         SaveAsButton.IsEnabled = true;
+        HistoryButton.IsEnabled = true;
         UpdateTitle();
-        Status.Text = $"Opened {Path.GetFileName(path)}.";
+        Status.Text = status;
     }
 
     private void ShowParagraphs(int? focusIndex = null, int caret = default)
@@ -126,12 +170,19 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_document is null || Dialog.IsVisible) return;
+        if (_document is null || Dialog.IsVisible || HistoryPanel.IsVisible) return;
         RememberSelection();
         var box = e.Source as TextBox;
         var inDocument = box?.DataContext is ParagraphItem;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+
+        if (ctrl && shift && e.Key == Key.H)
+        {
+            e.Handled = true;
+            _ = Run("Couldn't open version history", "Try again.", OpenHistory);
+            return;
+        }
 
         if (box is not null && !inDocument)
         {
@@ -451,7 +502,7 @@ public partial class MainWindow : Window
 
     private void UpdateTitle()
     {
-        var name = _path is null ? string.Empty : $"{Path.GetFileName(_path)} – ";
+        var name = _document is null ? string.Empty : $"{(_path is null ? UntitledName : Path.GetFileName(_path))} – ";
         Title = $"{(HasEdits ? UnsavedMark : string.Empty)}{name}{(string)this.FindResource("AppName")!}";
     }
 
@@ -478,27 +529,85 @@ public partial class MainWindow : Window
 
     private async Task SaveAs()
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { DefaultExtension = "docx", FileTypeChoices = [Docx] });
-        if (file?.TryGetLocalPath() is { } path) await Write(path);
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            DefaultExtension = "docx",
+            FileTypeChoices = [Docx],
+            SuggestedFileName = _path is null ? UntitledName : Path.GetFileName(_path)
+        });
+        if (file?.TryGetLocalPath() is not { } path) return;
+        await Write(Path.HasExtension(path) ? path : path + ".docx");
     }
 
     private async Task Write(string path)
     {
         if (_document is null) return;
-        _document.Save(path);
+        var check = await SaveChecked(path);
+        if (check is null) return;
         var changed = _document.Differences(DocxPackage.Load(path));
         var expected = _document.PendingParts();
         if (changed.All(name => expected.Contains(name)))
         {
+            var previous = _path;
             _document.Commit();
             _history?.MarkSaved();
             _lastTyped = NoParagraph;
             _path = path;
+            DeleteRecoveryCopy();
             UpdateTitle();
-            Status.Text = $"Saved {Path.GetFileName(path)}.";
+            Status.Text = $"Saved {Path.GetFileName(path)}. {(check.Outcome == ValidationOutcome.Valid ? "Checked with Python: the file is sound." : $"Not checked: {check.Detail}")}";
+            // A history that can't be kept never stops a save.
+            Record("keep a version", () =>
+            {
+                if (previous is not null) _versions.CopyHistory(previous, path);
+                _versions.Add(path, File.ReadAllBytes(path));
+            });
             return;
         }
         await ShowDialog(Tone.Danger, "Saved file differs", $"These parts changed unexpectedly: {string.Join(", ", changed)}.", "Close");
+    }
+
+    private const int SaveAttempts = 3;
+    private const int RetryDelayMilliseconds = 250;
+
+    /// <summary>
+    /// Writes the document next to <paramref name="path"/>, checks it with Python, and only then moves it into place, so a file that
+    /// fails its check never replaces a good one. A failed check is retried (the file is written and checked again) up to three times.
+    /// Returns the check's result, or null when the save was stopped. The window is locked meanwhile so nothing is typed mid-save.
+    /// </summary>
+    private async Task<ValidationResult?> SaveChecked(string path)
+    {
+        var staging = $"{path}.{Guid.NewGuid():N}.tmp";
+        var previous = FocusManager?.GetFocusedElement();
+        var wasEnabled = Page.IsEnabled;
+        Page.IsEnabled = false;
+        try
+        {
+            var result = new ValidationResult(ValidationOutcome.Unavailable, string.Empty);
+            for (var attempt = 1; attempt <= SaveAttempts; attempt++)
+            {
+                _document!.Save(staging);
+                Status.Text = attempt == 1 ? "Saving and checking…" : $"Checking failed; trying again ({attempt} of {SaveAttempts})…";
+                result = await SaveValidator.ValidateAsync(staging);
+                if (result.Outcome != ValidationOutcome.Invalid) break;
+                if (attempt < SaveAttempts) await Task.Delay(RetryDelayMilliseconds * attempt);
+            }
+            if (result.Outcome == ValidationOutcome.Invalid)
+            {
+                Status.Text = "Not saved. The file failed its check.";
+                await ShowDialog(Tone.Danger, "Save stopped",
+                    $"The file failed its check {SaveAttempts} times, so your existing file was left as it was and your edits are still open. {result.Detail}", "Close");
+                return null;
+            }
+            File.Move(staging, path, overwrite: true);
+            return result;
+        }
+        finally
+        {
+            File.Delete(staging);
+            Page.IsEnabled = wasEnabled;
+            previous?.Focus();
+        }
     }
 
     private async Task<bool> ConfirmDiscard()
@@ -522,6 +631,164 @@ public partial class MainWindow : Window
         if (!await ConfirmDiscard()) return;
         _closeConfirmed = true;
         Close();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        _autosave.Stop();
+        DeleteRecoveryCopy();
+    }
+
+    protected override async void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (_offerRecovery) await Run("Couldn't recover earlier work", "Your earlier work is still kept; try again next time you start.", OfferRecovery);
+    }
+
+    // ---- New documents ----
+
+    private async void OnNew(object? sender, RoutedEventArgs e) =>
+        await Run("Couldn't start a new document", "Try again.", async () =>
+        {
+            if (!await ConfirmDiscard()) return;
+            NewDocument();
+        });
+
+    // ---- Version history ----
+
+    private async void OnHistory(object? sender, RoutedEventArgs e) =>
+        await Run("Couldn't open version history", "Try again.", OpenHistory);
+
+    private async Task OpenHistory()
+    {
+        if (_document is null) return;
+        if (_path is null)
+        {
+            Status.Text = "Save this document first. Versions are kept from its first save.";
+            return;
+        }
+        var path = _path;
+        var previous = FocusManager?.GetFocusedElement();
+        Page.IsEnabled = false;
+        try
+        {
+            await HistoryPanel.OpenAsync(new HistoryHost(
+                Path.GetFileName(path),
+                () => _versions.List(path),
+                id => _versions.Read(path, id),
+                () => _document!.Paragraphs(),
+                name => SaveNamedVersion(path, name),
+                RestoreVersion,
+                (id, label) => _versions.Rename(path, id, label),
+                id => _versions.Delete(path, id)));
+        }
+        finally
+        {
+            Page.IsEnabled = true;
+            previous?.Focus();
+        }
+    }
+
+    /// <summary>Saves the document, then gives the version that save made a name.</summary>
+    private async Task SaveNamedVersion(string path, string name)
+    {
+        await SaveInPlace();
+        // Stop if the save was cancelled or failed, so the name never lands on an older version.
+        if (HasEdits || _path != path) return;
+        _versions.Add(path, File.ReadAllBytes(path), name);
+        Status.Text = $"Saved {Path.GetFileName(path)} as \"{name}\".";
+    }
+
+    /// <summary>
+    /// Puts a stored version in the editor. Unsaved edits are kept as a version first, and the restored text is left unsaved
+    /// so the file only changes when you save.
+    /// </summary>
+    private Task RestoreVersion(DocumentVersion version)
+    {
+        if (_document is null || _path is null) return Task.CompletedTask;
+        var restored = DocxPackage.Load(_versions.Read(_path, version.Id));
+        if (HasEdits) _versions.Add(_path, _document.ToBytes(), kind: VersionKind.BeforeRestore);
+        Attach(restored, _path, unsaved: true,
+            $"Restored the version from {version.SavedUtc.ToLocalTime():d MMM yyyy, HH:mm}. Save to keep it; your previous text is still in the history.");
+        return Task.CompletedTask;
+    }
+
+    private void Record(string what, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            Status.Text = $"{Status.Text} Version history couldn't {what}.";
+        }
+    }
+
+    // ---- Autosave and recovery ----
+
+    private void Autosave()
+    {
+        if (_document is null) return;
+        if (!HasEdits)
+        {
+            DeleteRecoveryCopy();
+            return;
+        }
+        try
+        {
+            _recovery.Write(_recoveryId, _path, _path is null ? UntitledName : Path.GetFileName(_path), _document.ToBytes());
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+        }
+    }
+
+    private void DeleteRecoveryCopy()
+    {
+        try
+        {
+            _recovery.Delete(_recoveryId);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine(error);
+        }
+    }
+
+    /// <summary>Offers back work that a session which ended without saving left behind. Recovering one stops the offers; any others wait for the next start.</summary>
+    private async Task OfferRecovery()
+    {
+        foreach (var entry in _recovery.Abandoned())
+        {
+            var saved = entry.SavedUtc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture);
+            var name = entry.OriginalPath is null ? entry.Title : Path.GetFileName(entry.OriginalPath);
+            Page.IsEnabled = false;
+            bool discard;
+            try
+            {
+                discard = await Dialog.AskAsync(Tone.Brand, "Recover unsaved work?",
+                    $"Taliesin closed before \"{name}\" was saved. A copy from {saved} was kept.", "Recover it", "Discard it");
+            }
+            finally
+            {
+                Page.IsEnabled = true;
+            }
+            if (discard)
+            {
+                _recovery.Delete(entry.Id);
+                continue;
+            }
+            var recovered = DocxPackage.Load(_recovery.Read(entry.Id));
+            var path = entry.OriginalPath is { } original && Directory.Exists(Path.GetDirectoryName(original)) ? original : null;
+            Attach(recovered, path, unsaved: true, $"Recovered unsaved work from {saved}. Save to keep it.");
+            Autosave();
+            _recovery.Delete(entry.Id);
+            return;
+        }
     }
 
     private async void OnAbout(object? sender, RoutedEventArgs e) =>

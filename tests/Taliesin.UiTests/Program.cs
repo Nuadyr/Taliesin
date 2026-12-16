@@ -28,7 +28,9 @@ AppBuilder.Configure<App>()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
 
-var window = new MainWindow();
+var data = Directory.CreateTempSubdirectory().FullName;
+var versions = new VersionStore(Path.Combine(data, "versions"));
+var window = new MainWindow(versions, new RecoveryStore(Path.Combine(data, "recovery")), offerRecovery: false);
 window.Show();
 window.LoadDocument(sample);
 var dialog = window.FindControl<IrisDialog>("Dialog")!;
@@ -69,9 +71,20 @@ Check(boxes[default].Text == FirstParagraph && !window.HasEdits, "undo reverses 
 Press(PhysicalKey.Y);
 Check(boxes[default].Text == Typed + FirstParagraph, "redo brings the typing back");
 
-window.SaveInPlace().GetAwaiter().GetResult();
+Save();
 Check(!window.HasEdits, "Save clears the unsaved mark");
 Check(DocxPackage.Load(sample).Paragraphs()[default] == Typed + FirstParagraph, "Save writes into the original file");
+Check(versions.List(sample).Count == 2, "opening keeps the original and saving keeps a version");
+
+window.NewDocument();
+Dispatcher.UIThread.RunJobs();
+Check(Boxes().Count == 1 && !window.HasEdits && window.Title!.StartsWith("Untitled"), "a new document opens empty and untitled");
+window.KeyTextInput("Fresh");
+Dispatcher.UIThread.RunJobs();
+Check(window.HasEdits && Boxes()[default].Text == "Fresh", "a new document can be typed into");
+window.LoadDocument(sample);
+Dispatcher.UIThread.RunJobs();
+boxes = Boxes();
 
 boxes[default].Focus();
 window.KeyTextInput("!");
@@ -168,7 +181,7 @@ Check(!window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "•
 Boxes()[1].Focus();
 window.ToggleList(ListKind.Number);
 Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "1."), "a number is drawn for a numbered item");
-window.SaveInPlace().GetAwaiter().GetResult();
+Save();
 var styledSave = DocxPackage.Load(sample);
 Check(!window.HasEdits && styledSave.Formats()[default].StyleName == "Heading 1" && styledSave.Formats()[1].List?.Text == "1.", "styles and lists are saved with their extra parts");
 
@@ -188,6 +201,18 @@ foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 }
 
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
+
+// Saving checks the file with Python, which finishes on the UI thread's queue, so keep that queue running while waiting.
+void Save()
+{
+    var task = window.SaveInPlace();
+    while (!task.IsCompleted)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(10);
+    }
+    task.GetAwaiter().GetResult();
+}
 
 List<TextBox> Boxes() =>
     window.GetVisualDescendants().OfType<TextBox>().Where(b => b.DataContext is ParagraphItem).ToList();

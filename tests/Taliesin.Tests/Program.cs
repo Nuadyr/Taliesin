@@ -378,6 +378,105 @@ static string PartXml(string docx, string part)
 
 static int PartCount(DocxPackage package, string text) => package.AvailableStyles().Count(s => s.Id == text);
 
+// ---- New documents ----
+var blank = DocxPackage.CreateBlank();
+Check(!blank.IsDirty && blank.Paragraphs().SequenceEqual([""]), "a blank document has one empty paragraph and is unchanged");
+Check(blank.AvailableStyles().Select(s => s.Name).Take(3).SequenceEqual(["Normal", "Title", "Heading 1"]), "a blank document offers the standard styles");
+Check(PartCount(blank, "Heading1") == 1 && PartCount(blank, "Title") == 1, "standard styles are defined in the blank document");
+Check(blank.GetPage() is { Width: 11906, Height: 16838, Top: 1440 }, "a blank document is A4 with one-inch margins");
+Check(DocxPackage.CreateBlank(letterPaper: true).GetPage() is { Width: 12240, Height: 15840 }, "a blank document can be Letter");
+Check(DocxPackage.UsesLetterPaper("us") && !DocxPackage.UsesLetterPaper("GB") && !DocxPackage.UsesLetterPaper(null), "Letter paper regions");
+var blankPath = Path.Combine(folder, "blank.docx");
+blank.Save(blankPath);
+using (var zipped = ZipFile.OpenRead(blankPath))
+{
+    foreach (var required in new[] { "[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml", "docProps/core.xml", "docProps/app.xml" })
+        Check(zipped.GetEntry(required) is not null, $"blank document has {required}");
+}
+var reopenedBlank = DocxPackage.Load(blankPath);
+Check(reopenedBlank.Paragraphs().SequenceEqual([""]) && reopenedBlank.Differences(blank).Count == default, "a blank document saves and reopens unchanged");
+reopenedBlank.SetParagraphText(0, "Hello");
+reopenedBlank.SplitParagraph(0, 5);
+Check(reopenedBlank.SetParagraphStyle(0, "Heading1") && reopenedBlank.SetList([1], ListKind.Bullet), "a blank document takes styles and lists like any other");
+var editedBlank = Path.Combine(folder, "blank-edited.docx");
+reopenedBlank.Save(editedBlank);
+var editedReload = DocxPackage.Load(editedBlank);
+Check(editedReload.Paragraphs().SequenceEqual(["Hello", ""]) && editedReload.Formats()[default].StyleName == "Heading 1" && editedReload.Formats()[1].List?.Kind == ListKind.Bullet, "edits to a new document survive a save");
+Check(PartXml(editedBlank, "[Content_Types].xml").Contains("numbering"), "lists add the numbering part to a new document");
+var bytes = reopenedBlank.ToBytes();
+Check(DocxPackage.Load(bytes).Paragraphs().SequenceEqual(["Hello", ""]), "a document can be written to and read from memory");
+
+// ---- Version history ----
+var store = new VersionStore(Path.Combine(folder, "versions"));
+var doc = Path.Combine(folder, "history.docx");
+Check(!store.HasHistory(doc) && store.List(doc).Count == default, "no history to begin with");
+var first = store.Add(doc, [1, 2, 3], kind: VersionKind.Original);
+Check(store.Add(doc, [1, 2, 3]).Id == first.Id && store.List(doc).Count == 1, "identical content isn't stored twice");
+Thread.Sleep(5);
+var second = store.Add(doc, [4, 5, 6]);
+Check(store.List(doc).Select(v => v.Id).SequenceEqual([second.Id, first.Id]), "versions list newest first");
+Check(store.Read(doc, first.Id).SequenceEqual(new byte[] { 1, 2, 3 }), "a version reads back exactly");
+store.Add(doc, [4, 5, 6], "Sent to client");
+Check(store.List(doc)[default].Label == "Sent to client" && store.List(doc).Count == 2, "naming the newest version names it in place");
+store.Rename(doc, first.Id, "  Start ");
+Check(store.List(doc).Any(v => v.Label == "Start"), "rename trims");
+store.Rename(doc, first.Id, "");
+Check(store.List(doc).All(v => v.Id != first.Id || v.Label is null), "an empty name clears it");
+var copy2 = Path.Combine(folder, "copy.docx");
+store.CopyHistory(doc, copy2);
+Check(store.List(copy2).Count == 2 && store.Read(copy2, second.Id).SequenceEqual(new byte[] { 4, 5, 6 }), "Save as copies the history");
+store.Delete(doc, first.Id);
+Check(store.List(doc).Count == 1 && store.List(copy2).Count == 2, "deleting a version leaves the copy's history alone");
+var rejected = false;
+try { store.Read(doc, "../x"); } catch (ArgumentException) { rejected = true; }
+Check(rejected, "version ids can't escape the folder");
+var many = Path.Combine(folder, "many.docx");
+for (var i = 0; i < 205; i++) store.Add(many, BitConverter.GetBytes(i));
+Check(store.List(many).Count == 200, "automatic versions are capped at 200");
+Check(store.Read(many, store.List(many)[default].Id).SequenceEqual(BitConverter.GetBytes(204)), "the cap drops the oldest, not the newest");
+
+// ---- Comparing versions ----
+var diff = TextDiff.Compare(["a", "b", "c", "d"], ["a", "c", "x", "d"]);
+Check(string.Join("|", diff.Select(d => $"{d.Kind}:{d.Text}")) == "Same:a|Removed:b|Same:c|Added:x|Same:d", "diff finds removed and added paragraphs");
+Check(TextDiff.Compare(["a"], ["a"]).All(d => d.Kind == DiffKind.Same), "identical text has no changes");
+Check(TextDiff.Compare([], ["a"]).Single().Kind == DiffKind.Added && TextDiff.Compare(["a"], []).Single().Kind == DiffKind.Removed, "diff against empty");
+
+// ---- Crash recovery ----
+var recovery = new RecoveryStore(Path.Combine(folder, "recovery"));
+var id = RecoveryStore.NewId();
+recovery.Write(id, "/tmp/x.docx", "x.docx", bytes);
+Check(recovery.Abandoned().Count == default, "this session's own copy isn't offered back");
+Check(DocxPackage.Load(recovery.Read(id)).Paragraphs().SequenceEqual(["Hello", ""]), "a recovery copy reads back");
+var stale = RecoveryStore.NewId();
+File.WriteAllBytes(Path.Combine(folder, "recovery", stale + ".docx"), bytes);
+File.WriteAllText(Path.Combine(folder, "recovery", stale + ".json"), $$"""{"Id":"{{stale}}","OriginalPath":null,"Title":"Untitled","SavedUtc":"2020-01-01T00:00:00Z","ProcessId":{{int.MaxValue}},"ProcessStartTicks":1}""");
+Check(recovery.Abandoned().Select(e => e.Id).SequenceEqual([stale]), "a copy from a session that has ended is offered back");
+recovery.Delete(stale);
+recovery.Delete(id);
+Check(recovery.Abandoned().Count == default, "deleted copies are gone");
+
+// ---- Checking a saved file with Python ----
+var checkedGood = SaveValidator.ValidateAsync(blankPath).GetAwaiter().GetResult();
+if (checkedGood.Outcome == ValidationOutcome.Unavailable) Console.WriteLine("Python not found: skipping the save-check tests.");
+else
+{
+    Check(checkedGood.Outcome == ValidationOutcome.Valid, "a good document passes the Python check");
+    var junk = Path.Combine(folder, "junk.docx");
+    File.WriteAllText(junk, "not a zip");
+    Check(SaveValidator.ValidateAsync(junk).GetAwaiter().GetResult().Outcome == ValidationOutcome.Invalid, "a damaged file fails the Python check");
+    var cut = Path.Combine(folder, "cut.docx");
+    WriteDocx(cut, "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>");
+    Check(SaveValidator.ValidateAsync(cut).GetAwaiter().GetResult().Outcome == ValidationOutcome.Invalid, "a file with broken XML fails the Python check");
+}
+
+// ---- Undo baseline for restored or recovered work ----
+var restored = DocxPackage.Load(bytes);
+restored.MarkDirty();
+var restoredHistory = new EditHistory(restored, startsSaved: false);
+restored.SetParagraphText(0, "Changed");
+restoredHistory.Record(coalesce: false);
+Check(restoredHistory.Undo() && restored.IsDirty, "undoing back to restored text still counts as unsaved");
+
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 
