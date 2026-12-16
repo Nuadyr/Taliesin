@@ -14,6 +14,15 @@ const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wor
 const int ExpectedParagraphs = 2;
 const string FirstParagraph = "The first paragraph of a test document.";
 
+// A stuck run fails with the last check it passed, rather than running until CI gives up.
+var lastPassed = "nothing yet";
+new Thread(() =>
+{
+    Thread.Sleep(TimeSpan.FromMinutes(2));
+    Console.Error.WriteLine($"UI tests hung. Last check passed: {lastPassed}");
+    Environment.Exit(1);
+}) { IsBackground = true }.Start();
+
 var output = Directory.CreateDirectory(args.Length > default(int) ? args[default] : "screenshots").FullName;
 var sample = Path.Combine(Directory.CreateTempSubdirectory().FullName, "sample.docx");
 using (var zip = ZipFile.Open(sample, ZipArchiveMode.Create))
@@ -206,8 +215,11 @@ Console.WriteLine($"UI checks passed. Screenshots: {output}");
 void Save()
 {
     var task = window.SaveInPlace();
+    var started = Environment.TickCount64;
     while (!task.IsCompleted)
     {
+        if (Environment.TickCount64 - started > 30_000)
+            throw new InvalidOperationException($"Save never finished. Dialog open: {dialog.IsVisible}. Status: {window.FindControl<TextBlock>("Status")?.Text}");
         Dispatcher.UIThread.RunJobs();
         Thread.Sleep(10);
     }
@@ -223,7 +235,9 @@ void Capture(string name)
     frame.Save(Path.Combine(output, $"{name}.png"));
 }
 
-static void Check(bool passed, string name)
+void Check(bool passed, string name)
 {
     if (!passed) throw new InvalidOperationException($"Failed: {name}");
+    lastPassed = name;
+    Console.WriteLine($"ok: {name}");
 }

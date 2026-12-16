@@ -45,6 +45,8 @@ public sealed class RecoveryStore
 
     public void Delete(string id)
     {
+        // Nothing has been kept yet, and File.Delete throws when the folder is missing.
+        if (!Directory.Exists(_root)) return;
         File.Delete(DocumentFile(id));
         File.Delete(MetaFile(id));
     }
