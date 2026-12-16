@@ -11,6 +11,9 @@ using Taliesin.App;
 using Taliesin.Core;
 
 const string Xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>The first paragraph of a test document.</w:t></w:r></w:p><w:p><w:r><w:t>The second paragraph is long enough to wrap onto another line, so the screenshot shows how text flows across the page.</w:t></w:r></w:p></w:body></w:document>""";
+// The other parts every .docx has: a save is rejected without them.
+const string ContentTypes = """<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>""";
+const string PackageRels = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""";
 const int ExpectedParagraphs = 2;
 const string FirstParagraph = "The first paragraph of a test document.";
 
@@ -27,8 +30,11 @@ var output = Directory.CreateDirectory(args.Length > default(int) ? args[default
 var sample = Path.Combine(Directory.CreateTempSubdirectory().FullName, "sample.docx");
 using (var zip = ZipFile.Open(sample, ZipArchiveMode.Create))
 {
-    using var writer = new StreamWriter(zip.CreateEntry("word/document.xml").Open());
-    writer.Write(Xml);
+    foreach (var (name, content) in new[] { ("[Content_Types].xml", ContentTypes), ("_rels/.rels", PackageRels), ("word/document.xml", Xml) })
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+        writer.Write(content);
+    }
 }
 
 AppBuilder.Configure<App>()
