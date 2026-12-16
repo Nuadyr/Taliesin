@@ -20,6 +20,8 @@ public partial class MainWindow
     private const string AutoColour = DocxPackage.AutomaticColour;
     private const int SwatchSize = 16;
     private const int SwatchGap = 8;
+    private const string StyleSample = "AaBbCc";
+    private const string HeadingPrefix = "Heading";
     private static readonly (string Name, string Hex)[] Colours =
     [
         ("Automatic", AutoColour), ("Black", "000000"), ("Dark grey", "404040"), ("Dark red", "C00000"), ("Dark orange", "9C4A00"),
@@ -160,12 +162,6 @@ public partial class MainWindow
 
     // ---- Paragraph styles, fonts, colours ----
 
-    private void OnStyleChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingBar || _document is null || StyleBox.SelectedItem is not ComboBoxItem { Tag: string id }) return;
-        ApplyStyle(id);
-    }
-
     private void OnFontChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_syncingBar || _document is null || FontBox.SelectedItem is not ComboBoxItem { Tag: string name }) return;
@@ -267,6 +263,36 @@ public partial class MainWindow
         return item;
     }
 
+    private Button StyleButton(string id, string name)
+    {
+        var sample = new TextBlock
+        {
+            Text = StyleSample, HorizontalAlignment = HorizontalAlignment.Center,
+            FontWeight = name.StartsWith(HeadingPrefix, StringComparison.Ordinal) ? FontWeight.Bold : FontWeight.Normal
+        };
+        sample.Bind(TextBlock.FontSizeProperty, sample.GetResourceObservable("RibbonSample"));
+        var caption = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        caption.Bind(TextBlock.FontSizeProperty, caption.GetResourceObservable("RibbonCaption"));
+        var button = new Button { Tag = id, Content = new StackPanel { Children = { sample, caption } } };
+        button.Classes.Add("ribbon");
+        button.Classes.Add("style");
+        button.Click += (_, _) => ApplyStyle(id);
+        ToolTip.SetTip(button, name);
+        AutomationProperties.SetName(button, $"{name} style");
+        return button;
+    }
+
+    /// <summary>Highlights the paragraph's style in the gallery, and says so to screen readers.</summary>
+    private void MarkStyle(string? id)
+    {
+        foreach (var button in StyleGallery.Children.OfType<Button>())
+        {
+            var current = string.Equals(button.Tag as string, id, StringComparison.OrdinalIgnoreCase);
+            button.Classes.Set("current", current);
+            AutomationProperties.SetName(button, $"{ToolTip.GetTip(button)} style{(current ? ", current" : string.Empty)}");
+        }
+    }
+
     /// <summary>Fills the style, font and colour drop-downs for the document that was just opened.</summary>
     private void BuildFormatBar()
     {
@@ -274,8 +300,8 @@ public partial class MainWindow
         _syncingBar = true;
         try
         {
-            StyleBox.Items.Clear();
-            foreach (var style in _document.AvailableStyles()) StyleBox.Items.Add(new ComboBoxItem { Content = style.Name, Tag = style.Id });
+            StyleGallery.Children.Clear();
+            foreach (var style in _document.AvailableStyles()) StyleGallery.Children.Add(StyleButton(style.Id, style.Name));
             FontBox.Items.Clear();
             FontBox.Items.Add(new ComboBoxItem { Content = "Default font", Tag = string.Empty });
             var fonts = InstalledFonts.Value.Concat(_document.FontsInUse()).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -298,7 +324,7 @@ public partial class MainWindow
         _syncingBar = true;
         try
         {
-            StyleBox.SelectedItem = Pick(StyleBox, format.StyleId);
+            MarkStyle(format.StyleId);
             FontBox.SelectedItem = Pick(FontBox, format.Font);
             ColourBox.SelectedItem = Pick(ColourBox, format.Colour);
         }
@@ -404,8 +430,6 @@ public partial class MainWindow
     }
 
     // ---- Page layout ----
-
-    private void OnPageButton(object? sender, RoutedEventArgs e) => PageBar.IsVisible = !PageBar.IsVisible;
 
     /// <summary>Sizes the on-screen page and fills in the page setup choices from the document.</summary>
     private void RefreshPage()

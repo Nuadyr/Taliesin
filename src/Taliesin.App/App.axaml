@@ -172,5 +172,6 @@
     <Style Selector="Border.danger Path.icon">
       <Setter Property="Stroke" Value="{DynamicResource OnErrorContainer}" />
     </Style>
+    <StyleInclude Source="/Ribbon.axaml" />
   </Application.Styles>
 </Application>

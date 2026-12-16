@@ -1,0 +1,102 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Taliesin.App">
+  <Styles.Resources>
+    <x:Double x:Key="RibbonGap">4</x:Double>
+    <x:Double x:Key="RibbonTarget">32</x:Double>
+    <x:Double x:Key="RibbonIcon">20</x:Double>
+    <x:Double x:Key="RibbonCaption">12</x:Double>
+    <x:Double x:Key="RibbonSample">18</x:Double>
+    <x:Double x:Key="RibbonStyleWidth">88</x:Double>
+    <x:Double x:Key="RibbonGalleryWidth">376</x:Double>
+    <Thickness x:Key="RibbonPadding">8,4</Thickness>
+    <Thickness x:Key="RibbonGroupMargin">2</Thickness>
+    <Thickness x:Key="RibbonHairline">1</Thickness>
+    <Thickness x:Key="RibbonStrong">2</Thickness>
+    <CornerRadius x:Key="RibbonRadius">4</CornerRadius>
+    <CornerRadius x:Key="RibbonTabRadius">6,6,0,0</CornerRadius>
+
+    <ControlTheme x:Key="{x:Type local:RibbonGroup}" TargetType="local:RibbonGroup">
+      <Setter Property="Margin" Value="{StaticResource RibbonGroupMargin}" />
+      <Setter Property="AutomationProperties.ControlTypeOverride" Value="Group" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}"
+                  BorderThickness="{StaticResource RibbonHairline}" CornerRadius="{StaticResource RibbonRadius}">
+            <DockPanel>
+              <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceContainer}" Padding="{StaticResource RibbonPadding}">
+                <TextBlock Text="{TemplateBinding Header}" HorizontalAlignment="Center"
+                           FontSize="{StaticResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
+              </Border>
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                Margin="{StaticResource RibbonPadding}" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="RibbonTab" TargetType="TabItem">
+      <Setter Property="MinHeight" Value="{StaticResource RibbonTarget}" />
+      <Setter Property="Padding" Value="{StaticResource RibbonPadding}" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource OnSurface}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{StaticResource RibbonStrong}" CornerRadius="{StaticResource RibbonTabRadius}">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Header}"
+                              Padding="{TemplateBinding Padding}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SecondaryContainer}" />
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Background" Value="{DynamicResource Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariant}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </Style>
+      <Style Selector="^:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
+  <Style Selector="Button.ribbon">
+    <Setter Property="MinWidth" Value="{StaticResource RibbonTarget}" />
+    <Setter Property="MinHeight" Value="{StaticResource RibbonTarget}" />
+    <Setter Property="Padding" Value="{StaticResource RibbonPadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource RibbonRadius}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ribbon /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="{StaticResource RibbonStrong}" />
+  </Style>
+  <Style Selector="Button.ribbon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SecondaryContainer}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+  </Style>
+  <Style Selector="Button.ribbon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+  </Style>
+  <Style Selector="Button.ribbon Path.icon">
+    <Setter Property="Width" Value="{StaticResource RibbonIcon}" />
+    <Setter Property="Height" Value="{StaticResource RibbonIcon}" />
+    <Setter Property="Stretch" Value="Uniform" />
+  </Style>
+  <Style Selector="Button.style">
+    <Setter Property="Width" Value="{StaticResource RibbonStyleWidth}" />
+  </Style>
+  <Style Selector="Button.style.current /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+  </Style>
+  <Style Selector="Button.ribbon:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
+  </Style>
+</Styles>
