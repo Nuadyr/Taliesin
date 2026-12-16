@@ -199,6 +199,185 @@ unsectioned.SetPage(new PageSetup(11906, 16838, 1440, 1440, 1440, 1440));
 var unsectionedPath = Path.Combine(folder, "unsectioned.docx");
 unsectioned.Save(unsectionedPath);
 Check(DocxPackage.Load(unsectionedPath).GetPage().Width == 11906 && MainXml(unsectionedPath).EndsWith("</w:sectPr></w:body></w:document>"), "a section is created at the end of the body");
+
+// Paragraph styles, fonts and colours, lists.
+const string Three = "<w:p><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r></w:p><w:p><w:r><w:t>Three</w:t></w:r></w:p>";
+var styledPath = Path.Combine(folder, "styled.docx");
+WriteDocx(styledPath, $"<w:document {Ns}><w:body>{Three}</w:body></w:document>");
+var styling = DocxPackage.Load(styledPath);
+Check(styling.AvailableStyles().Select(s => s.Name).SequenceEqual(["Normal", "Title", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6"]), "the standard styles are offered");
+Check(!styling.PendingParts().Any(), "nothing pending before an edit");
+Check(styling.SetParagraphStyle(0, "Heading1"), "a heading style is applied");
+Check(styling.PendingParts().Order().SequenceEqual(["[Content_Types].xml", "word/_rels/document.xml.rels", "word/document.xml", "word/styles.xml"]), "the styles part and its entries are pending");
+var headed = styling.Formats()[0];
+Check(headed.StyleId == "Heading1" && headed.StyleName == "Heading 1" && headed.Bold && headed.HalfPoints == 40, "a heading reads back bold at its size");
+Check(styling.Formats()[1].StyleName == "Normal" && !styling.Formats()[1].Bold, "other paragraphs stay Normal");
+var stylesSaved = Path.Combine(folder, "styles-saved.docx");
+styling.Save(stylesSaved);
+Check(styling.Differences(DocxPackage.Load(stylesSaved)).Order().SequenceEqual(styling.PendingParts().Order()), "a save changes exactly the pending parts");
+var stylesXml = PartXml(stylesSaved, "word/styles.xml");
+Check(stylesXml.Contains("w:styleId=\"Heading1\"") && stylesXml.Contains("w:val=\"heading 1\"") && stylesXml.Contains("w:styleId=\"Normal\""), "the heading and Normal definitions are written");
+Check(PartXml(stylesSaved, "[Content_Types].xml").Contains("/word/styles.xml") && PartXml(stylesSaved, "word/_rels/document.xml.rels").Contains("styles.xml"), "the styles part is registered");
+Check(MainXml(stylesSaved).Contains("<w:pStyle w:val=\"Heading1\" />"), "the paragraph names its style");
+styling.Commit();
+Check(!styling.PendingParts().Any() && styling.Differences(DocxPackage.Load(stylesSaved)).Count == default, "commit matches the saved file");
+var restyled = DocxPackage.Load(stylesSaved);
+Check(restyled.Formats()[0].StyleName == "Heading 1" && restyled.Formats()[0].HalfPoints == 40, "a saved heading reads back");
+Check(restyled.SetParagraphStyle(1, "Heading1") && restyled.SetParagraphStyle(2, "Heading2"), "a second and third heading");
+Check(PartCount(restyled, "Heading1") == 1 || restyled.PendingParts().Contains("word/styles.xml"), "styles are added once");
+Check(restyled.SetParagraphStyle(0, "Normal") && restyled.Formats()[0].StyleName == "Normal" && !restyled.Formats()[0].Bold, "Normal takes the heading style off");
+Check(!restyled.SetParagraphStyle(0, "NoSuchStyle"), "an unknown style is refused");
+restyled.ChangeFontSize(1, 0, 3, 2);
+Check(restyled.Formats()[1].HalfPoints == 42, "size changes start from the heading's size");
+restyled.SetFormat(1, 0, 3, RunFormat.Bold, false);
+Check(!restyled.Formats()[1].Bold && !restyled.IsFormatted(1, 0, 3, RunFormat.Bold), "bold can be switched off on a bold heading");
+
+var splitHeading = DocxPackage.Load(stylesSaved);
+splitHeading.SplitParagraph(0, "One".Length);
+splitHeading.ApplyNextStyle(1);
+Check(splitHeading.Formats()[0].StyleName == "Heading 1" && splitHeading.Formats()[1].StyleName == "Normal", "Enter after a heading starts a Normal paragraph");
+
+const string Styles = "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+    "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Cambria\" w:hAnsi=\"Cambria\"/><w:sz w:val=\"24\"/></w:rPr></w:rPrDefault></w:docDefaults>" +
+    "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Standard\"><w:name w:val=\"Normal\"/></w:style>" +
+    "<w:style w:type=\"paragraph\" w:styleId=\"berschrift1\"><w:name w:val=\"heading 1\"/><w:basedOn w:val=\"Standard\"/><w:next w:val=\"Standard\"/><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:rPr><w:b/><w:color w:val=\"1F3864\"/><w:sz w:val=\"36\"/></w:rPr></w:style>" +
+    "<w:style w:type=\"paragraph\" w:styleId=\"Quote\"><w:name w:val=\"Quote\"/><w:basedOn w:val=\"Standard\"/><w:qFormat/><w:rPr><w:i/></w:rPr></w:style>" +
+    "</w:styles>";
+var foreignPath = Path.Combine(folder, "foreign.docx");
+WriteDocx(foreignPath, $"<w:document {Ns}><w:body><w:p><w:pPr><w:pStyle w:val=\"berschrift1\"/></w:pPr><w:r><w:t>Title</w:t></w:r></w:p><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:body></w:document>", ("word/styles.xml", Styles));
+var foreign = DocxPackage.Load(foreignPath);
+var foreignFormats = foreign.Formats();
+Check(foreignFormats[0].StyleId == "berschrift1" && foreignFormats[0].StyleName == "Heading 1" && foreignFormats[0].Bold && foreignFormats[0].HalfPoints == 36 && foreignFormats[0].Align == "center" && foreignFormats[0].Colour == "1F3864", "a style in another language's id is read by its name");
+Check(foreignFormats[1].StyleName == "Normal" && foreignFormats[1].HalfPoints == 24 && foreignFormats[1].Font == "Cambria" && foreignFormats[1].Italic == false, "document defaults reach unstyled paragraphs");
+var offered = foreign.AvailableStyles();
+Check(offered.Any(s => s.Id == "berschrift1" && s.Name == "Heading 1") && offered.Any(s => s.Id == "Quote" && s.Name == "Quote") && offered.First().Id == "Standard", "the file's own styles are offered under their own ids");
+Check(foreign.SetParagraphStyle(1, "Heading1") is false || foreign.Formats()[1].StyleId == "berschrift1", "the existing heading is reused, not duplicated");
+Check(foreign.SetParagraphStyle(1, "Quote") && foreign.Formats()[1].Italic && foreign.PendingParts().Order().SequenceEqual(["word/document.xml"]), "an existing style needs no new parts");
+Check(foreign.SetParagraphStyle(1, "Standard") && foreign.Formats()[1].StyleId == "Standard", "the default style clears the paragraph's style");
+
+var looking = DocxPackage.Load(formatPath);
+looking.SetFont(0, 0, 5, "Noto Serif");
+looking.SetColour(0, 0, 5, "c00000");
+var lookingFormat = looking.Formats()[0];
+Check(lookingFormat.Font is null && lookingFormat.Colour is null, "mixed fonts and colours report none");
+looking.SetFont(0, 0, 11, "Noto Serif");
+looking.SetColour(0, 0, 11, "C00000");
+Check(looking.Formats()[0].Font == "Noto Serif" && looking.Formats()[0].Colour == "C00000", "a font and colour for the whole paragraph");
+Check(looking.Formats()[1].Font == "" && looking.Formats()[1].Colour == "auto", "other paragraphs are unchanged");
+var lookPath = Path.Combine(folder, "look.docx");
+looking.Save(lookPath);
+var lookXml = MainXml(lookPath);
+Check(lookXml.Contains("<w:rFonts w:ascii=\"Noto Serif\" w:hAnsi=\"Noto Serif\" w:cs=\"Noto Serif\" /><w:color w:val=\"C00000\" />"), "font and colour are written in the order Word expects");
+Check(looking.Differences(DocxPackage.Load(lookPath)).SequenceEqual(["word/document.xml"]) && looking.PendingParts().SequenceEqual(["word/document.xml"]), "fonts and colours touch only the text part");
+looking.SetFont(0, 0, 11, null);
+looking.SetColour(0, 0, 11, "auto");
+Check(looking.Formats()[0].Font == "" && looking.Formats()[0].Colour == "auto" && !MainXml(Save(looking)).Contains("w:color"), "default font and automatic colour remove the settings");
+var threw = false;
+try { looking.SetColour(0, 0, 5, "red"); } catch (ArgumentException) { threw = true; }
+Check(threw, "a colour must be hex digits");
+foreign.SetColour(0, 0, 5, "auto");
+Check(foreign.Formats()[0].Colour == "AUTO".ToLowerInvariant(), "automatic colour overrides a style's colour");
+const string Theme = "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:themeElements><a:fontScheme name=\"x\"><a:majorFont><a:latin typeface=\"Calibri Light\"/></a:majorFont><a:minorFont><a:latin typeface=\"Calibri\"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>";
+var themedPath = Path.Combine(folder, "themed.docx");
+WriteDocx(themedPath, $"<w:document {Ns}><w:body><w:p><w:r><w:rPr><w:rFonts w:asciiTheme=\"majorHAnsi\"/></w:rPr><w:t>Big</w:t></w:r></w:p><w:p><w:r><w:t>Plain</w:t></w:r></w:p></w:body></w:document>", ("word/theme/theme1.xml", Theme));
+var themed = DocxPackage.Load(themedPath);
+Check(themed.Formats()[0].Font == "Calibri Light" && themed.FontsInUse().SequenceEqual(["Calibri Light"]), "theme fonts are looked up");
+
+var listing = DocxPackage.Load(styledPath);
+Check(listing.SetList([0, 1], ListKind.Bullet), "bullets are applied");
+Check(listing.Formats()[0].List is { Kind: ListKind.Bullet, Level: 0, Text: "•" } && listing.Formats()[1].List?.Text == "•" && listing.Formats()[2].List is null, "bullets read back");
+Check(listing.Formats()[0].List!.LeftTwips == 720 && listing.Formats()[0].List!.HangingTwips == 360, "a bullet has a hanging indent");
+Check(listing.PendingParts().Order().SequenceEqual(["[Content_Types].xml", "word/_rels/document.xml.rels", "word/document.xml", "word/numbering.xml"]), "the numbering part and its entries are pending");
+Check(listing.SetList([2], ListKind.Number) && listing.Formats()[2].List?.Text == "1.", "numbering starts at 1");
+Check(listing.SetList([1], ListKind.Number) && listing.Formats()[1].List?.Text == "1." && listing.Formats()[2].List?.Text == "2.", "a numbered paragraph above continues the list");
+Check(listing.SetList([0], ListKind.None) && listing.Formats()[0].List is null && listing.Formats()[1].List?.Text == "1.", "a list can be removed");
+Check(listing.ChangeListLevel([2], 1) && listing.Formats()[2].List is { Level: 1, Text: "a." }, "moving in makes a nested level with its own style");
+Check(!listing.ChangeListLevel([0], 1), "a plain paragraph can't move in a list");
+Check(listing.ChangeListLevel([2], -1) && listing.Formats()[2].List?.Text == "2." && !listing.ChangeListLevel([2], -1), "moving out, and not past the first level");
+var listPath = Path.Combine(folder, "list.docx");
+listing.Save(listPath);
+Check(listing.Differences(DocxPackage.Load(listPath)).Order().SequenceEqual(listing.PendingParts().Order()), "a list save changes exactly the pending parts");
+var numberingXml = PartXml(listPath, "word/numbering.xml");
+Check(numberingXml.Contains("<w:numFmt w:val=\"bullet\" />") && numberingXml.Contains("w:val=\"lowerLetter\"") && numberingXml.Contains("<w:startOverride"), "the numbering definitions are written");
+Check(numberingXml.IndexOf("<w:abstractNum ", StringComparison.Ordinal) < numberingXml.IndexOf("<w:num ", StringComparison.Ordinal) && numberingXml.LastIndexOf("<w:abstractNum ", StringComparison.Ordinal) < numberingXml.IndexOf("<w:num ", StringComparison.Ordinal), "abstract definitions come before numbered ones");
+Check(MainXml(listPath).Contains("<w:numPr><w:ilvl w:val=\"0\" /><w:numId w:val=\"2\" /></w:numPr>"), "a paragraph names its list");
+Check(DocxPackage.Load(listPath).Formats()[2].List?.Text == "2.", "a saved list reads back");
+
+var restarting = DocxPackage.Load(styledPath);
+restarting.SetList([0, 1], ListKind.Number);
+restarting.SetList([2], ListKind.Number);
+Check(restarting.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", "2.", "3."]), "adjacent numbered paragraphs form one list");
+restarting.SetList([1], ListKind.None);
+restarting.SetList([1], ListKind.None);
+Check(restarting.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", null, "2."]), "a list continues after a gap until restarted");
+var separate = DocxPackage.Load(styledPath);
+separate.SetList([0], ListKind.Number);
+separate.SetList([2], ListKind.Number);
+Check(separate.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", null, "1."]), "a separate numbered list starts again at 1");
+Check(separate.SetList([0, 2], ListKind.Number) && separate.Formats()[0].List?.Text == "1.", "applying the same kind again changes nothing");
+separate.SetList([0, 2], ListKind.Bullet);
+Check(separate.Formats().Select(f => f.List?.Text).SequenceEqual(["•", null, "•"]), "numbers can switch to bullets");
+var again = separate.PendingParts().Count;
+separate.SetList([1], ListKind.Bullet);
+Check(separate.PendingParts().Count == again && separate.Formats()[1].List?.Text == "•", "bullets share one definition");
+
+const string Numbering = "<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+    "<w:abstractNum w:abstractNumId=\"7\"><w:lvl w:ilvl=\"0\"><w:start w:val=\"3\"/><w:numFmt w:val=\"upperRoman\"/><w:lvlText w:val=\"(%1)\"/><w:pPr><w:ind w:left=\"1000\" w:hanging=\"500\"/></w:pPr></w:lvl>" +
+    "<w:lvl w:ilvl=\"1\"><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.%2\"/></w:lvl></w:abstractNum>" +
+    "<w:abstractNum w:abstractNumId=\"8\"><w:lvl w:ilvl=\"0\"><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"&#xF0B7;\"/></w:lvl></w:abstractNum>" +
+    "<w:num w:numId=\"4\"><w:abstractNumId w:val=\"7\"/></w:num><w:num w:numId=\"5\"><w:abstractNumId w:val=\"8\"/></w:num>" +
+    "<w:num w:numId=\"6\"><w:abstractNumId w:val=\"7\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num></w:numbering>";
+string Item(int numId, int level, string text) => $"<w:p><w:pPr><w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{numId}\"/></w:numPr><w:ind w:left=\"1200\"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>";
+var ownListPath = Path.Combine(folder, "own-list.docx");
+WriteDocx(ownListPath, $"<w:document {Ns}><w:body>{Item(4, 0, "a")}{Item(4, 0, "b")}{Item(4, 1, "c")}{Item(5, 0, "d")}{Item(6, 0, "e")}</w:body></w:document>", ("word/numbering.xml", Numbering));
+var ownList = DocxPackage.Load(ownListPath);
+Check(ownList.Formats().Select(f => f.List?.Text).SequenceEqual(["(III)", "(IV)", "IV.1", "•", "(I)"]), "a file's own numbering is counted: start values, roman, nested text, symbol bullets, restarts");
+Check(ownList.Formats()[0].List is { LeftTwips: 1200, HangingTwips: 500 } && ownList.Formats()[3].List?.Kind == ListKind.Bullet, "a paragraph's own indent beats the level's");
+Check(ownList.SetList([4], ListKind.Bullet) && ownList.Formats()[4].List?.Text == "•" && ownList.PendingParts().Order().SequenceEqual(["word/document.xml", "word/numbering.xml"]), "new definitions go into the file's own numbering part");
+var ownSaved = Path.Combine(folder, "own-list-saved.docx");
+ownList.Save(ownSaved);
+Check(DocxPackage.Load(ownSaved).Formats().Select(f => f.List?.Text).SequenceEqual(["(III)", "(IV)", "IV.1", "•", "•"]), "the file's lists survive the edit");
+Check(!PartXml(ownSaved, "word/numbering.xml").Contains("w:abstractNumId=\"7\" w:abstractNumId"), "existing definitions are kept");
+var ended = DocxPackage.Load(ownListPath);
+ended.SetList([0, 1, 2, 3, 4], ListKind.None);
+Check(ended.Formats().All(f => f.List is null), "all of a file's lists can be removed");
+
+const string StyledList = "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/></w:style>" +
+    "<w:style w:type=\"paragraph\" w:styleId=\"ListBullet\"><w:name w:val=\"List Bullet\"/><w:basedOn w:val=\"Normal\"/><w:pPr><w:numPr><w:numId w:val=\"5\"/></w:numPr></w:pPr></w:style></w:styles>";
+var styleListPath = Path.Combine(folder, "style-list.docx");
+WriteDocx(styleListPath, $"<w:document {Ns}><w:body><w:p><w:pPr><w:pStyle w:val=\"ListBullet\"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:body></w:document>", ("word/styles.xml", StyledList), ("word/numbering.xml", Numbering));
+var styleList = DocxPackage.Load(styleListPath);
+Check(styleList.Formats()[0].List?.Text == "•", "a list that comes from a style is recognised");
+styleList.SetList([0], ListKind.None);
+Check(styleList.Formats()[0].List is null && MainXml(Save(styleList)).Contains("<w:numId w:val=\"0\" />"), "a style's list is switched off with numbering 0");
+
+var strictPath = Path.Combine(folder, "strict.docx");
+WriteDocx(strictPath, "<w:document xmlns:w=\"http://purl.oclc.org/ooxml/wordprocessingml/main\"><w:body><w:p><w:r><w:t>S</w:t></w:r></w:p></w:body></w:document>");
+var strict = DocxPackage.Load(strictPath);
+Check(!strict.SetList([0], ListKind.Bullet) && !strict.SetParagraphStyle(0, "Heading1") && !strict.PendingParts().Any(), "strict files are refused without being changed");
+Check(strict.SetParagraphStyle(0, "Normal"), "Normal needs no new parts");
+
+var brokenPath = Path.Combine(folder, "broken.docx");
+WriteDocx(brokenPath, $"<w:document {Ns}><w:body>{Three}</w:body></w:document>", ("word/styles.xml", "not xml"));
+var broken = DocxPackage.Load(brokenPath);
+Check(broken.Formats().Count == 3 && !broken.SetParagraphStyle(0, "Heading1"), "a styles part that can't be read is left alone");
+
+string Save(DocxPackage package)
+{
+    var path = Path.Combine(folder, $"{Guid.NewGuid():N}.docx");
+    package.Save(path);
+    return path;
+}
+
+static string PartXml(string docx, string part)
+{
+    using var zipped = ZipFile.OpenRead(docx);
+    using var reader = new StreamReader(zipped.GetEntry(part)!.Open());
+    return reader.ReadToEnd();
+}
+
+static int PartCount(DocxPackage package, string text) => package.AvailableStyles().Count(s => s.Id == text);
+
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 

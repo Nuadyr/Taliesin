@@ -151,6 +151,27 @@ Press(PhysicalKey.Z);
 Press(PhysicalKey.Z);
 Check(pageBorder.MaxWidth == 816 && orientation.SelectedIndex == 0, "undo reverses page layout");
 
+// Paragraph styles, fonts, colours and lists.
+window.LoadDocument(sample);
+var plainSize = Boxes()[default].FontSize;
+window.ApplyStyle("Heading1");
+Check(Boxes()[default].FontSize > plainSize && Boxes()[default].FontWeight == FontWeight.Bold && Boxes()[1].FontWeight == FontWeight.Normal, "a heading style is drawn larger and bold");
+window.ApplyFont("DejaVu Serif");
+Check(Boxes()[default].FontFamily.Name == "DejaVu Serif", "a font is drawn");
+window.ApplyColour("C00000");
+Check(Boxes()[default].Foreground is SolidColorBrush red && red.Color == Color.Parse("#C00000"), "a colour is drawn");
+Boxes()[1].Focus();
+window.ToggleList(ListKind.Bullet);
+Check(window.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text == "•") == 1, "a bullet is drawn for a list item");
+window.ToggleList(ListKind.Bullet);
+Check(!window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "•"), "toggling again takes the bullet away");
+Boxes()[1].Focus();
+window.ToggleList(ListKind.Number);
+Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "1."), "a number is drawn for a numbered item");
+window.SaveInPlace().GetAwaiter().GetResult();
+var styledSave = DocxPackage.Load(sample);
+Check(!window.HasEdits && styledSave.Formats()[default].StyleName == "Heading 1" && styledSave.Formats()[1].List?.Text == "1.", "styles and lists are saved with their extra parts");
+
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 {
     var name = theme.ToString().ToLowerInvariant();

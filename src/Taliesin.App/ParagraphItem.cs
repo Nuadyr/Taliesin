@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Media;
 using Taliesin.Core;
 
@@ -8,6 +9,9 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
 {
     private const double DefaultSize = 16;
     private const double DipsPerHalfPoint = 2.0 / 3.0;
+    private const double DipsPerTwip = 1.0 / 15;
+    private const double MinimumMarkerWidth = 24;
+    private const string NormalName = "Normal";
 
     public int Index => index;
 
@@ -25,6 +29,34 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
 
     public double Size { get; } = format.HalfPoints is { } half ? half * DipsPerHalfPoint : DefaultSize;
 
+    /// <summary>The font to draw in, or null to keep the editor's own font (no font set, or the paragraph mixes fonts).</summary>
+    public FontFamily? Font { get; } = string.IsNullOrEmpty(format.Font) ? null : new FontFamily(format.Font);
+
+    /// <summary>The text colour to draw in, or null to keep the theme's own (automatic, or the paragraph mixes colours).</summary>
+    public IBrush? TextBrush { get; } = BrushFor(format.Colour);
+
+    public bool HasMarker => format.List is not null;
+
+    public string Marker => format.List?.Text ?? string.Empty;
+
+    /// <summary>Room for the marker: the list's hanging indent, but never too narrow to hold it.</summary>
+    public double MarkerWidth => Math.Max(MinimumMarkerWidth, (format.List?.HangingTwips ?? default) * DipsPerTwip);
+
+    /// <summary>Space to the left of a list item's marker, so nested items sit further in.</summary>
+    public Thickness Indent => new(Math.Max(default, ((format.List?.LeftTwips ?? default) * DipsPerTwip) - MarkerWidth), default, default, default);
+
+    /// <summary>What a screen reader says for this paragraph: its style, and where it is in a list.</summary>
+    public string Label
+    {
+        get
+        {
+            var name = format.StyleName == NormalName ? "Paragraph" : format.StyleName;
+            if (format.List is not { } list) return name;
+            var kind = list.Kind == ListKind.Bullet ? "bulleted list item" : $"numbered list item {list.Text.TrimEnd('.', ')')}";
+            return list.Level == default ? $"{name}, {kind}" : $"{name}, {kind}, level {list.Level + 1}";
+        }
+    }
+
     private string _text = text;
 
     public string Text
@@ -38,4 +70,7 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
             edited(index);
         }
     }
+
+    private static IBrush? BrushFor(string? colour) =>
+        colour is { Length: > 0 } && colour != DocxPackage.AutomaticColour && Color.TryParse($"#{colour}", out var parsed) ? new SolidColorBrush(parsed) : null;
 }

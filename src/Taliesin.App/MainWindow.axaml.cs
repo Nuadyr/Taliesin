@@ -10,7 +10,6 @@ namespace Taliesin.App;
 public partial class MainWindow : Window
 {
     private static readonly FilePickerFileType Docx = new("Word document") { Patterns = ["*.docx"] };
-    private const string MainPart = "word/document.xml";
     private const int NoParagraph = -1;
     private DocxPackage? _document;
     private const string UnsavedMark = "• ";
@@ -34,11 +33,14 @@ public partial class MainWindow : Window
 
     private void OnAnyGotFocus(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is TextBox { DataContext: ParagraphItem item }) _current = item.Index;
+        if (e.Source is not TextBox { DataContext: ParagraphItem item }) return;
+        _current = item.Index;
+        SyncBar(item.Index);
     }
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        RememberSelection();
         if (_allSelected) SelectDocument(false);
     }
 
@@ -52,6 +54,7 @@ public partial class MainWindow : Window
         _path = path;
         _lastTyped = NoParagraph;
         _current = default;
+        BuildFormatBar();
         ShowParagraphs();
         FormatBar.IsEnabled = true;
         FindButton.IsEnabled = true;
@@ -68,11 +71,19 @@ public partial class MainWindow : Window
         if (_document is null) return;
         var document = _document;
         _allSelected = false;
+        _rememberedAll = false;
+        _remembered = null;
         RefreshPage();
         var formats = document.Formats();
+        _formats = formats;
         Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text, OnTextEdited, formats[index])).ToList();
-        if (focusIndex is not { } target) return;
         Paragraphs.UpdateLayout();
+        ApplyLooks();
+        if (focusIndex is not { } target)
+        {
+            SyncBar(_current);
+            return;
+        }
         var box = Boxes().ElementAtOrDefault(target);
         if (box is null) return;
         _current = target;
@@ -116,6 +127,7 @@ public partial class MainWindow : Window
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (_document is null || Dialog.IsVisible) return;
+        RememberSelection();
         var box = e.Source as TextBox;
         var inDocument = box?.DataContext is ParagraphItem;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
@@ -157,7 +169,7 @@ public partial class MainWindow : Window
         }
         if (!inDocument) return;
 
-        if (ctrl && FormatKey(e.Key, shift))
+        if ((ctrl && FormatKey(e.Key, shift)) || ListKey(e))
         {
             e.Handled = true;
             return;
@@ -200,10 +212,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            _document.SplitParagraph(item.Index, box.CaretIndex);
-            StructureChanged();
-            ShowParagraphs(item.Index + 1);
-            Status.Text = "Paragraph split.";
+            SplitAtCaret(item, box);
         }
         else if (e.Key == Key.Back && box.CaretIndex == default && noSelection && item.Index > default(int))
         {
@@ -316,6 +325,7 @@ public partial class MainWindow : Window
         if (_document is null) return;
         index = Clamped(index);
         _document.SplitParagraph(index, int.MaxValue);
+        _document.ApplyNextStyle(index + 1);
         StructureChanged();
         ShowParagraphs(index + 1);
         Status.Text = "Paragraph added.";
@@ -477,7 +487,8 @@ public partial class MainWindow : Window
         if (_document is null) return;
         _document.Save(path);
         var changed = _document.Differences(DocxPackage.Load(path));
-        if (changed.Count == default || (_document.IsDirty && changed.SequenceEqual([MainPart])))
+        var expected = _document.PendingParts();
+        if (changed.All(name => expected.Contains(name)))
         {
             _document.Commit();
             _history?.MarkSaved();

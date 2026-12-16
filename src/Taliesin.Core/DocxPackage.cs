@@ -4,7 +4,7 @@ using System.Xml.Linq;
 namespace Taliesin.Core;
 
 /// <summary>Holds every part of a .docx as raw bytes, so unmodelled content survives a save.</summary>
-public sealed class DocxPackage
+public sealed partial class DocxPackage
 {
     private const string MainPart = "word/document.xml";
     private const string CompatibilityNs = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -355,10 +355,20 @@ public sealed class DocxPackage
     /// <summary>Marks the current text as what is on disk, so later comparisons start from here.</summary>
     public void Commit()
     {
-        if (!IsDirty) return;
-        var at = _parts.FindIndex(p => p.Name == MainPart);
-        _parts[at] = (MainPart, Serialise());
-        IsDirty = false;
+        if (IsDirty)
+        {
+            var at = _parts.FindIndex(p => p.Name == MainPart);
+            _parts[at] = (MainPart, Serialise());
+            IsDirty = false;
+        }
+        foreach (var name in _touched)
+        {
+            var data = Bytes(_docs[name]);
+            var at = _parts.FindIndex(p => p.Name == name);
+            if (at < default(int)) _parts.Add((name, data));
+            else _parts[at] = (name, data);
+        }
+        _touched.Clear();
     }
 
     public void Save(string path)
@@ -370,9 +380,14 @@ public sealed class DocxPackage
             {
                 foreach (var (name, data) in _parts)
                 {
-                    var bytes = IsDirty && name == MainPart ? Serialise() : data;
+                    var bytes = IsDirty && name == MainPart ? Serialise() : _touched.Contains(name) ? Bytes(_docs[name]) : data;
                     using var target = zip.CreateEntry(name).Open();
                     target.Write(bytes);
+                }
+                foreach (var name in _touched.Where(n => _parts.All(p => p.Name != n)))
+                {
+                    using var target = zip.CreateEntry(name).Open();
+                    target.Write(Bytes(_docs[name]));
                 }
             }
             File.Move(temporary, path, overwrite: true);
@@ -439,10 +454,15 @@ public sealed class DocxPackage
 
     private bool IsOn(XElement e) => e.Attribute(_w + "val")?.Value is not ("0" or "false" or "off" or "none");
 
-    private bool Has(XElement run, RunFormat kind) => run.Element(_w + "rPr")?.Element(_w + FormatName(kind)) is { } e && IsOn(e);
+    /// <summary>Whether a run has the formatting, as set on the run itself or else by its paragraph's style. <paramref name="run"/> is null for text not yet typed.</summary>
+    private bool Has(XElement paragraph, XElement? run, RunFormat kind) => RunProperty(paragraph, run, FormatName(kind)) is { } e && IsOn(e);
 
-    private int? HalfPointsOf(XElement run) =>
-        int.TryParse(run.Element(_w + "rPr")?.Element(_w + "sz")?.Attribute(_w + "val")?.Value, out var value) ? value : null;
+    private bool Has(XElement run, RunFormat kind) => Has(ParagraphOf(run), run, kind);
+
+    private int? HalfPointsIn(XElement paragraph, XElement? run) =>
+        int.TryParse(RunProperty(paragraph, run, "sz")?.Attribute(_w + "val")?.Value, out var value) ? value : null;
+
+    private int? HalfPointsOf(XElement run) => HalfPointsIn(ParagraphOf(run), run);
 
     private XElement RunProperties(XElement run)
     {
@@ -587,25 +607,38 @@ public sealed class DocxPackage
     }
 
     /// <summary>How each paragraph looks as a whole, for showing it on screen.</summary>
-    public IReadOnlyList<ParagraphFormat> Formats() => ParagraphElements().Select(Format).ToList();
+    public IReadOnlyList<ParagraphFormat> Formats()
+    {
+        var paragraphs = ParagraphElements();
+        var lists = ListMarkers(paragraphs);
+        return paragraphs.Select((p, i) => Format(p, lists[i])).ToList();
+    }
 
-    private ParagraphFormat Format(XElement paragraph)
+    private ParagraphFormat Format(XElement paragraph, ListMarker? list)
     {
         var runs = RunSpans(paragraph).Where(s => s.End > s.Start).Select(s => s.Run).ToList();
-        var align = paragraph.Element(_w + "pPr")?.Element(_w + "jc")?.Attribute(_w + "val")?.Value switch
+        // A paragraph with no text shows what text typed into it would get.
+        List<XElement?> sample = runs.Count > default(int) ? [.. runs] : [paragraph.Elements(_w + "r").FirstOrDefault()];
+        bool All(RunFormat kind) => sample.All(r => Has(paragraph, r, kind));
+        string? Shared(Func<XElement?, string> read)
+        {
+            var values = sample.Select(read).Distinct().ToList();
+            return values.Count == 1 ? values[default] : null;
+        }
+
+        var justification = paragraph.Element(_w + "pPr")?.Element(_w + "jc") ?? InheritedParagraphProperty(paragraph, "jc");
+        var align = justification?.Attribute(_w + "val")?.Value switch
         {
             "center" => "center",
             "right" or "end" => "right",
             "both" or "distribute" => "both",
             _ => "left"
         };
-        var sizes = runs.Select(HalfPointsOf).Distinct().ToList();
+        var sizes = sample.Select(r => HalfPointsIn(paragraph, r)).Distinct().ToList();
+        var (styleId, styleName) = StyleOf(paragraph);
         return new ParagraphFormat(
-            align,
-            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Bold)),
-            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Italic)),
-            runs.Count > default(int) && runs.All(r => Has(r, RunFormat.Underline)),
-            sizes.Count == 1 ? sizes[0] : null);
+            align, All(RunFormat.Bold), All(RunFormat.Italic), All(RunFormat.Underline), sizes.Count == 1 ? sizes[default] : null,
+            styleId, styleName, Shared(r => FontIn(paragraph, r) ?? string.Empty), Shared(r => ColourIn(paragraph, r)), list);
     }
 
     // ---- Page layout ----
