@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Taliesin.App.HistoryPanel">
+  <Border Background="{DynamicResource Scrim}" Padding="24">
+    <Border x:Name="Card" MaxWidth="940" MaxHeight="640" VerticalAlignment="Center" Padding="24" CornerRadius="20"
+            Background="{DynamicResource SurfaceContainerHigh}" BorderThickness="1"
+            BorderBrush="{DynamicResource OutlineVariant}" AutomationProperties.ControlTypeOverride="Window">
+      <Grid RowDefinitions="Auto,12,*,12,Auto,8,Auto" ColumnDefinitions="280,16,*">
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Spacing="2">
+          <TextBlock FontFamily="{StaticResource TitleFont}" FontSize="20" FontWeight="SemiBold" Text="Version history" />
+          <TextBlock x:Name="Subtitle" Foreground="{DynamicResource OnSurfaceVariant}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <ListBox x:Name="Versions" Grid.Row="2" Grid.Column="0" SelectionChanged="OnSelected" AutomationProperties.Name="Versions" />
+
+        <DockPanel Grid.Row="2" Grid.Column="2">
+          <WrapPanel DockPanel.Dock="Top" ItemSpacing="16" LineSpacing="4">
+            <RadioButton x:Name="ShowChanges" GroupName="HistoryView" IsChecked="True" Content="Changes since then" IsCheckedChanged="OnViewChanged" />
+            <RadioButton x:Name="ShowText" GroupName="HistoryView" Content="Text of that version" IsCheckedChanged="OnViewChanged" />
+          </WrapPanel>
+          <TextBlock x:Name="Summary" DockPanel.Dock="Top" Margin="0,4,0,8" TextWrapping="Wrap"
+                     Foreground="{DynamicResource OnSurfaceVariant}" AutomationProperties.LiveSetting="Polite" />
+          <Border BorderThickness="1" BorderBrush="{DynamicResource OutlineVariant}" CornerRadius="8" Background="{DynamicResource Surface}">
+            <ScrollViewer>
+              <StackPanel x:Name="Lines" Margin="0,4" AutomationProperties.Name="Document text" />
+            </ScrollViewer>
+          </Border>
+        </DockPanel>
+
+        <WrapPanel Grid.Row="4" Grid.ColumnSpan="3" ItemSpacing="8" LineSpacing="8">
+          <TextBox x:Name="NameBox" Width="260" PlaceholderText="Name, e.g. Sent to client" AutomationProperties.Name="Version name" />
+          <Button x:Name="SaveNamedButton" Classes="primary" Padding="16,8" Click="OnSaveNamed" Content="Save as named version" />
+          <Button x:Name="RenameButton" Classes="outlined" Padding="16,8" Click="OnRename" Content="Rename selected" />
+        </WrapPanel>
+
+        <Grid Grid.Row="6" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="Message" Grid.Column="0" VerticalAlignment="Center" TextWrapping="Wrap"
+                     Foreground="{DynamicResource OnSurfaceVariant}" AutomationProperties.LiveSetting="Polite" />
+          <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="RestoreButton" Classes="primary" Padding="16,8" Click="OnRestore" Content="Restore this version" />
+            <Button x:Name="DeleteButton" Classes="outlined" Padding="16,8" Click="OnDelete" Content="Delete" />
+            <Button Classes="outlined" Padding="16,8" Click="OnClose" Content="Close" />
+          </WrapPanel>
+        </Grid>
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

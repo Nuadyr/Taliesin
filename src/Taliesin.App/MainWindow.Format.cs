@@ -20,7 +20,7 @@ public partial class MainWindow
     private const string AutoColour = DocxPackage.AutomaticColour;
     private const int SwatchSize = 16;
     private const int SwatchGap = 8;
-    private const string StyleSample = "AaBbCc";
+    private const string StyleSample = "Aa";
     private const string HeadingPrefix = "Heading";
     private static readonly (string Name, string Hex)[] Colours =
     [
@@ -288,7 +288,8 @@ public partial class MainWindow
             Text = StyleSample, HorizontalAlignment = HorizontalAlignment.Center,
             FontWeight = name.StartsWith(HeadingPrefix, StringComparison.Ordinal) ? FontWeight.Bold : FontWeight.Normal
         };
-        sample.Bind(TextBlock.FontSizeProperty, sample.GetResourceObservable("RibbonSample"));
+        if (name == "Title") sample.FontSize = 22;
+        else sample.Bind(TextBlock.FontSizeProperty, sample.GetResourceObservable("RibbonSample"));
         var caption = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         caption.Bind(TextBlock.FontSizeProperty, caption.GetResourceObservable("RibbonCaption"));
         var button = new Button { Tag = id, Content = new StackPanel { Children = { sample, caption } } };
@@ -351,6 +352,9 @@ public partial class MainWindow
             MarkStyle(format.StyleId);
             FontBox.SelectedItem = Pick(FontBox, format.Font);
             ColourBox.SelectedItem = Pick(ColourBox, format.Colour);
+            // The bar under the "A" shows the colour in use; automatic or mixed follows the theme.
+            if (Color.TryParse($"#{format.Colour}", out var used)) ColourBar.Background = new SolidColorBrush(used);
+            else ColourBar.Bind(Border.BackgroundProperty, ColourBar.GetResourceObservable("OnSurface"));
         }
         finally
         {

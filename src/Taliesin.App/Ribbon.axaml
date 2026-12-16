@@ -7,10 +7,10 @@
     <x:Double x:Key="RibbonIcon">20</x:Double>
     <x:Double x:Key="RibbonCaption">12</x:Double>
     <x:Double x:Key="RibbonSample">18</x:Double>
-    <x:Double x:Key="RibbonStyleWidth">88</x:Double>
-    <x:Double x:Key="RibbonGalleryWidth">376</x:Double>
+    <x:Double x:Key="RibbonStyleWidth">64</x:Double>
+    <x:Double x:Key="RibbonGalleryWidth">268</x:Double>
     <Thickness x:Key="RibbonPadding">8,4</Thickness>
-    <Thickness x:Key="RibbonGroupMargin">2</Thickness>
+    <Thickness x:Key="RibbonGroupMargin">0,4</Thickness>
     <Thickness x:Key="RibbonHairline">1</Thickness>
     <Thickness x:Key="RibbonStrong">2</Thickness>
     <CornerRadius x:Key="RibbonRadius">4</CornerRadius>
@@ -21,15 +21,11 @@
       <Setter Property="AutomationProperties.ControlTypeOverride" Value="Group" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}"
-                  BorderThickness="{StaticResource RibbonHairline}" CornerRadius="{StaticResource RibbonRadius}">
+          <Border BorderBrush="{DynamicResource OutlineVariant}" BorderThickness="0,0,1,0" Padding="{StaticResource RibbonPadding}">
             <DockPanel>
-              <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceContainer}" Padding="{StaticResource RibbonPadding}">
-                <TextBlock Text="{TemplateBinding Header}" HorizontalAlignment="Center"
-                           FontSize="{StaticResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
-              </Border>
-              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
-                                Margin="{StaticResource RibbonPadding}" VerticalAlignment="Center" />
+              <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Header}" HorizontalAlignment="Center" Margin="0,4,0,0"
+                         FontSize="{StaticResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" VerticalAlignment="Top" />
             </DockPanel>
           </Border>
         </ControlTemplate>
@@ -98,5 +94,45 @@
   </Style>
   <Style Selector="Button.ribbon:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
+  </Style>
+  <Style Selector="Button.style">
+    <Setter Property="Height" Value="68" />
+    <Setter Property="Padding" Value="2" />
+  </Style>
+  <Style Selector="Button.style /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource OutlineVariant}" />
+  </Style>
+  <Style Selector="Button.style.current /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+  </Style>
+  <Style Selector="ComboBox.swatch /template/ ContentControl#ContentPresenter">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ComboBox.swatch /template/ TextBlock#PlaceholderTextBlock">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="Button.flat">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource OnBrand}" />
+  </Style>
+  <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#33FFFFFF" />
+    <Setter Property="Foreground" Value="{DynamicResource OnBrand}" />
+  </Style>
+  <Style Selector="Button.flat:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderThickness" Value="2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource OnBrand}" />
+  </Style>
+  <Style Selector="Button.flat Path.icon">
+    <Setter Property="Stroke" Value="{DynamicResource OnBrand}" />
+  </Style>
+  <Style Selector="Button.flat.save:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnPrimaryContainer}" />
   </Style>
 </Styles>

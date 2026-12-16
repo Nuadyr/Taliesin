@@ -24,32 +24,41 @@
   <Grid>
   <DockPanel x:Name="Page">
     <Border DockPanel.Dock="Top" Background="{DynamicResource Brand}" Padding="{DynamicResource RibbonPadding}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Classes="flat" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
+          <Path Classes="icon" Data="{StaticResource IconInfo}" />
+        </Button>
       <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
         <Image Source="/Assets/taliesin.png" Width="{DynamicResource RibbonTarget}" Height="{DynamicResource RibbonTarget}" />
         <TextBlock Text="{StaticResource AppName}" FontFamily="{StaticResource TitleFont}" VerticalAlignment="Center"
                    Margin="{DynamicResource RibbonPadding}" FontWeight="SemiBold" Foreground="{DynamicResource OnBrand}" />
-        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="outlined">
+        <Button HotKey="Ctrl+N" Click="OnNew" Classes="flat">
+          <AccessText Text="_New" />
+        </Button>
+        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="flat">
           <AccessText Text="_Open" />
         </Button>
-        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="primary">
+        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="flat save">
           <AccessText Text="_Save" />
         </Button>
-        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="outlined">
+        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="flat">
           <AccessText Text="Save _as" />
         </Button>
-        <Button Classes="outlined" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
-          <Path Classes="icon" Data="{StaticResource IconInfo}" />
+        <Button x:Name="HistoryButton" IsEnabled="False" Click="OnHistory" Classes="flat" ToolTip.Tip="Version history (Ctrl+Shift+H)">
+          <AccessText Text="_History" />
         </Button>
+        
       </WrapPanel>
+      </DockPanel>
     </Border>
     <TabControl DockPanel.Dock="Top" Padding="0" Background="{DynamicResource SurfaceContainerHigh}" AutomationProperties.Name="Ribbon">
       <TabItem Header="Home" Theme="{DynamicResource RibbonTab}">
-        <WrapPanel>
+        <WrapPanel Background="{DynamicResource Surface}">
           <WrapPanel x:Name="FormatBar" IsEnabled="False">
           <local:RibbonGroup Header="Font">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <ComboBox x:Name="FontBox" Width="200" PlaceholderText="Font" SelectionChanged="OnFontChanged"
+                <ComboBox x:Name="FontBox" Width="236" PlaceholderText="Font" SelectionChanged="OnFontChanged"
                           ToolTip.Tip="Font of the selected text" AutomationProperties.Name="Font" />
                 <Button x:Name="LargerButton" Classes="ribbon" Click="OnLarger" ToolTip.Tip="Larger text (Ctrl+])" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
@@ -68,10 +77,21 @@
                 <Button x:Name="UnderlineButton" Classes="ribbon" Click="OnUnderline" ToolTip.Tip="Underline (Ctrl+U)" AutomationProperties.Name="Underline">
                   <TextBlock Text="U" TextDecorations="Underline" />
                 </Button>
-                <ComboBox x:Name="ColourBox" Width="190" PlaceholderText="Colour" SelectionChanged="OnColourChanged"
-                          ToolTip.Tip="Colour of the selected text" AutomationProperties.Name="Text colour" />
-                <ComboBox x:Name="HighlightBox" Width="140" PlaceholderText="Highlight" SelectionChanged="OnHighlightChanged" AutomationProperties.Name="Highlight colour" />
-                <ComboBox x:Name="CharacterStyleBox" Width="170" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
+                <Grid>
+                  <ComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" />
+                  <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
+                    <TextBlock Text="A" HorizontalAlignment="Center" />
+                    <Border x:Name="ColourBar" Height="3" Background="{DynamicResource OnSurface}" />
+                  </StackPanel>
+                </Grid>
+                <Grid>
+                  <ComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" />
+                  <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
+                    <TextBlock Text="ab" HorizontalAlignment="Center" />
+                    <Border Height="3" Background="#FFE600" />
+                  </StackPanel>
+                </Grid>
+                <ComboBox x:Name="CharacterStyleBox" Width="96" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
               </WrapPanel>
             </StackPanel>
           </local:RibbonGroup>
@@ -130,7 +150,7 @@
         </WrapPanel>
       </TabItem>
       <TabItem Header="Page layout" Theme="{DynamicResource RibbonTab}">
-        <WrapPanel>
+        <WrapPanel Background="{DynamicResource Surface}">
           <local:RibbonGroup Header="Paper">
             <ComboBox x:Name="PaperBox" Width="120" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Paper size">
               <ComboBoxItem Content="Letter" />
@@ -167,7 +187,7 @@
         <Button Classes="outlined" Padding="16,8" Click="OnCloseFind" Content="Close" />
       </WrapPanel>
     </Border>
-    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Open a document to start."
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Press Ctrl+N for a new document, or Ctrl+O to open one."
                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                Foreground="{DynamicResource OnSurfaceVariant}" />
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
@@ -190,6 +210,7 @@
       </ScrollViewer>
     </Border>
   </DockPanel>
+  <local:HistoryPanel x:Name="HistoryPanel" IsVisible="False" />
   <local:IrisDialog x:Name="Dialog" IsVisible="False" />
   </Grid>
 </Window>

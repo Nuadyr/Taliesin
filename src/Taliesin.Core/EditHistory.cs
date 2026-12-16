@@ -11,10 +11,12 @@ public sealed class EditHistory
     private int _current;
     private int _savedAt;
 
-    public EditHistory(DocxPackage document)
+    /// <param name="startsSaved">False for a document whose starting text is not what is on disk (a recovered or restored one), so undoing all the way back doesn't count as unchanged.</param>
+    public EditHistory(DocxPackage document, bool startsSaved = true)
     {
         _document = document;
         _states = [document.Snapshot()];
+        if (!startsSaved) _savedAt = NoState;
     }
 
     /// <summary>Call after the document is saved. Undoing or redoing back to this point counts as unchanged.</summary>

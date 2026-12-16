@@ -37,19 +37,35 @@ public sealed partial class DocxPackage
 
     public static DocxPackage Load(string path)
     {
-        using var zip = ZipFile.OpenRead(path);
+        using var file = File.OpenRead(path);
+        return Load(file);
+    }
+
+    /// <summary>Reads a .docx held in memory (a stored version, say).</summary>
+    public static DocxPackage Load(byte[] data)
+    {
+        using var stream = new MemoryStream(data, writable: false);
+        return Load(stream);
+    }
+
+    private static DocxPackage Load(Stream source)
+    {
+        using var zip = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
         var parts = new List<(string Name, byte[] Data)>();
         foreach (var entry in zip.Entries)
         {
-            using var source = entry.Open();
+            using var part = entry.Open();
             using var buffer = new MemoryStream();
-            source.CopyTo(buffer);
+            part.CopyTo(buffer);
             parts.Add((entry.FullName, buffer.ToArray()));
         }
         return parts.Any(p => p.Name == MainPart)
             ? new DocxPackage(parts)
             : throw new InvalidDataException($"Not a supported .docx: {MainPart} is missing.");
     }
+
+    /// <summary>Marks the document as differing from the file on disk, for a document that was loaded from somewhere other than that file.</summary>
+    public void MarkDirty() => IsDirty = true;
 
     public IReadOnlyList<string> Paragraphs() => ParagraphElements().Select(Text).ToList();
 
@@ -376,26 +392,39 @@ public sealed partial class DocxPackage
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
-            {
-                foreach (var (name, data) in _parts)
-                {
-                    var bytes = IsDirty && name == MainPart ? Serialise() : _touched.Contains(name) ? Bytes(_docs[name]) : data;
-                    using var target = zip.CreateEntry(name).Open();
-                    target.Write(bytes);
-                }
-                foreach (var name in _touched.Where(n => _parts.All(p => p.Name != n)))
-                {
-                    using var target = zip.CreateEntry(name).Open();
-                    target.Write(Bytes(_docs[name]));
-                }
-            }
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+                Save(file);
             File.Move(temporary, path, overwrite: true);
         }
         finally
         {
             File.Delete(temporary);
         }
+    }
+
+    /// <summary>Writes the whole .docx, including edits not yet saved, to a stream. Leaves the document's saved state alone.</summary>
+    public void Save(Stream destination)
+    {
+        using var zip = new ZipArchive(destination, ZipArchiveMode.Create, leaveOpen: true);
+        foreach (var (name, data) in _parts)
+        {
+            var bytes = IsDirty && name == MainPart ? Serialise() : _touched.Contains(name) ? Bytes(_docs[name]) : data;
+            using var target = zip.CreateEntry(name).Open();
+            target.Write(bytes);
+        }
+        foreach (var name in _touched.Where(n => _parts.All(p => p.Name != n)))
+        {
+            using var target = zip.CreateEntry(name).Open();
+            target.Write(Bytes(_docs[name]));
+        }
+    }
+
+    /// <summary>The whole .docx as bytes, including edits not yet saved.</summary>
+    public byte[] ToBytes()
+    {
+        using var buffer = new MemoryStream();
+        Save(buffer);
+        return buffer.ToArray();
     }
 
     /// <summary>Names of parts that are missing, added or changed between two packages.</summary>
