@@ -228,6 +228,24 @@ public partial class MainWindow
         AfterFormatting(targets, $"{name} text for {Scope(targets)}.");
     }
 
+    private void OnHighlightChanged(object? sender, SelectionChangedEventArgs e) =>
+        ApplyFrom(HighlightBox, (t, value) => _document!.SetHighlight(t.Index, t.Start, t.End, value), "Highlight changed");
+
+    private void OnCharacterStyleChanged(object? sender, SelectionChangedEventArgs e) =>
+        ApplyFrom(CharacterStyleBox, (t, value) => _document!.SetCharacterStyle(t.Index, t.Start, t.End, value), "Text style changed");
+
+    /// <summary>Applies a drop-down choice to the selected text, then clears the drop-down so the same choice can be made again.</summary>
+    private void ApplyFrom(ComboBox box, Action<(int Index, int Start, int End), string?> apply, string done)
+    {
+        if (_syncingBar || _document is null || box.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        var targets = FormatTargets();
+        var work = targets.Where(t => t.End > t.Start).ToList();
+        foreach (var t in work) apply((t.Index, t.Start, t.End), tag.Length == 0 ? null : tag);
+        box.SelectedIndex = -1;
+        if (work.Count == 0) Status.Text = "There is no text to format here.";
+        else AfterFormatting(targets, $"{done} for {Scope(targets)}.");
+    }
+
     private static IReadOnlyList<string> FindInstalledFonts()
     {
         try
@@ -302,6 +320,12 @@ public partial class MainWindow
         {
             StyleGallery.Children.Clear();
             foreach (var style in _document.AvailableStyles()) StyleGallery.Children.Add(StyleButton(style.Id, style.Name));
+            HighlightBox.Items.Clear();
+            foreach (var (label, value) in new[] { ("No highlight", ""), ("Yellow", "yellow"), ("Green", "green"), ("Cyan", "cyan"), ("Magenta", "magenta"), ("Red", "red"), ("Grey", "lightGray") })
+                HighlightBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+            CharacterStyleBox.Items.Clear();
+            CharacterStyleBox.Items.Add(new ComboBoxItem { Content = "No text style", Tag = "" });
+            foreach (var style in _document.CharacterStyles()) CharacterStyleBox.Items.Add(new ComboBoxItem { Content = style.Name, Tag = style.Id });
             FontBox.Items.Clear();
             FontBox.Items.Add(new ComboBoxItem { Content = "Default font", Tag = string.Empty });
             var fonts = InstalledFonts.Value.Concat(_document.FontsInUse()).Distinct(StringComparer.OrdinalIgnoreCase)

@@ -15,6 +15,9 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
 
     public int Index => index;
 
+    /// <summary>How each stretch of the text is drawn; kept current as the text is typed.</summary>
+    public IReadOnlyList<TextSpan> Spans { get; private set; } = format.Spans ?? [];
+
     public TextAlignment Align { get; } = format.Align switch
     {
         "center" => TextAlignment.Center,
@@ -67,6 +70,7 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
             if (_text == value) return;
             _text = value;
             document.EditParagraphText(index, value);
+            Spans = document.Spans(index);
             edited(index);
         }
     }

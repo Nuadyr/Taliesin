@@ -638,8 +638,27 @@ public sealed partial class DocxPackage
         var (styleId, styleName) = StyleOf(paragraph);
         return new ParagraphFormat(
             align, All(RunFormat.Bold), All(RunFormat.Italic), All(RunFormat.Underline), sizes.Count == 1 ? sizes[default] : null,
-            styleId, styleName, Shared(r => FontIn(paragraph, r) ?? string.Empty), Shared(r => ColourIn(paragraph, r)), list);
+            styleId, styleName, Shared(r => FontIn(paragraph, r) ?? string.Empty), Shared(r => ColourIn(paragraph, r)), list, SpansOf(paragraph));
     }
+
+    public IReadOnlyList<TextSpan> Spans(int index) => SpansOf(ParagraphElements()[index]);
+
+    private List<TextSpan> SpansOf(XElement paragraph) => RunSpans(paragraph).Where(s => s.End > s.Start).Select(s => new TextSpan(
+        s.Start, s.End - s.Start, Has(paragraph, s.Run, RunFormat.Bold), Has(paragraph, s.Run, RunFormat.Italic), Has(paragraph, s.Run, RunFormat.Underline),
+        HalfPointsIn(paragraph, s.Run), FontIn(paragraph, s.Run) ?? string.Empty, ColourIn(paragraph, s.Run),
+        (string?)RunProperty(paragraph, s.Run, "highlight")?.Attribute(_w + "val"))).ToList();
+
+    public void SetHighlight(int index, int start, int end, string? name) => ForRuns(index, start, end, run =>
+    {
+        run.Element(_w + "rPr")?.Element(_w + "highlight")?.Remove();
+        if (name is not null) PutInOrder(RunProperties(run), new XElement(_w + "highlight", new XAttribute(_w + "val", name)), RunOrder);
+    });
+
+    public void SetCharacterStyle(int index, int start, int end, string? id) => ForRuns(index, start, end, run =>
+    {
+        run.Element(_w + "rPr")?.Element(_w + "rStyle")?.Remove();
+        if (id is not null) PutInOrder(RunProperties(run), new XElement(_w + "rStyle", new XAttribute(_w + "val", id)), RunOrder);
+    });
 
     // ---- Page layout ----
 

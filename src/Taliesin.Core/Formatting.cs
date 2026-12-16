@@ -20,7 +20,10 @@ public sealed record ParagraphStyle(string Id, string Name);
 /// </summary>
 public sealed record ParagraphFormat(
     string Align, bool Bold, bool Italic, bool Underline, int? HalfPoints,
-    string StyleId = "Normal", string StyleName = "Normal", string? Font = "", string? Colour = "auto", ListMarker? List = null);
+    string StyleId = "Normal", string StyleName = "Normal", string? Font = "", string? Colour = "auto", ListMarker? List = null, IReadOnlyList<TextSpan>? Spans = null);
+
+/// <summary>A stretch of a paragraph's text that shares one look, as it should be drawn.</summary>
+public sealed record TextSpan(int Start, int Length, bool Bold, bool Italic, bool Underline, int? HalfPoints, string Font, string Colour, string? Highlight);
 
 /// <summary>Paper size and margins in twentieths of a point (1440 = one inch). Width and height are as stored, so landscape has Width &gt; Height.</summary>
 public sealed record PageSetup(int Width, int Height, int Top, int Right, int Bottom, int Left)

@@ -90,7 +90,9 @@ public sealed partial class DocxPackage
 
     /// <summary>A run property as the run itself sets it, or else as its paragraph's style gives it. <paramref name="run"/> is null for text not yet typed.</summary>
     private XElement? RunProperty(XElement paragraph, XElement? run, string name) =>
-        run?.Element(_w + "rPr")?.Element(_w + name) ?? InheritedRunProperty(paragraph, name);
+        run?.Element(_w + "rPr")?.Element(_w + name)
+        ?? CharacterChain(run).Select(s => s.Element(_w + "rPr")?.Element(_w + name)).FirstOrDefault(e => e is not null)
+        ?? InheritedRunProperty(paragraph, name);
 
     private XElement ParagraphOf(XElement run) => run.Ancestors(_w + "p").First();
 
@@ -121,6 +123,20 @@ public sealed partial class DocxPackage
     /// The styles to offer: Normal, Title and Heading 1 to 6 (whether or not the file defines them yet),
     /// then any other paragraph style the file marks for the style gallery or uses.
     /// </summary>
+    private IEnumerable<XElement> CharacterChain(XElement? run)
+    {
+        var id = (string?)run?.Element(_w + "rPr")?.Element(_w + "rStyle")?.Attribute(_w + "val");
+        for (var depth = 0; id is not null && depth < MaxStyleDepth && StyleIndex().TryGetValue(id, out var style); depth++)
+        {
+            yield return style;
+            id = (string?)style.Element(_w + "basedOn")?.Attribute(_w + "val");
+        }
+    }
+
+    public IReadOnlyList<ParagraphStyle> CharacterStyles() => (StylesRoot()?.Elements(_w + "style") ?? Enumerable.Empty<XElement>())
+        .Where(s => (string?)s.Attribute(_w + "type") == "character" && s.Attribute(_w + "styleId") is not null && s.Element(_w + "semiHidden") is null)
+        .Select(s => new ParagraphStyle((string)s.Attribute(_w + "styleId")!, DisplayName(s))).ToList();
+
     public IReadOnlyList<ParagraphStyle> AvailableStyles()
     {
         var offered = new List<ParagraphStyle> { new(DefaultStyleId() ?? NormalId, NormalName) };

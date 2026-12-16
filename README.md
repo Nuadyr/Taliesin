@@ -67,9 +67,5 @@ The check uses Python 3. If Python isn't installed, saving still works and the s
 ## What isn't supported yet
 
 - Tables, pictures, headers, footers and page numbers can't be edited. They are kept in the file but not shown.
-- Highlight colour and character styles.
-- Text that is only partly bold, or partly one font or colour, is shown as plain on screen. The formatting is still saved in the file.
-- Underline isn't drawn on screen, though it is saved.
 - The page is shown as one continuous sheet without page breaks.
-- Colours are drawn as saved, which assumes a white page. In the dark theme a dark text colour can be hard to read; "Automatic" follows the theme.
 - A paragraph holding a picture or a section break can't be deleted or joined to another.

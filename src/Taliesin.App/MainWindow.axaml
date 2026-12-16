@@ -4,6 +4,23 @@
         x:Class="Taliesin.App.MainWindow"
         Title="{StaticResource AppName}" Icon="/Assets/taliesin.png" Width="960" Height="720" MinWidth="480" MinHeight="360"
         Background="{DynamicResource Background}" Foreground="{DynamicResource OnSurface}">
+  <Window.Resources>
+    <ControlTheme x:Key="RichBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="PART_BorderElement" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+            <local:RichPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
+                CaretIndex="{TemplateBinding CaretIndex}" CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}" CaretBrush="{TemplateBinding CaretBrush}"
+                SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
+                LineHeight="{TemplateBinding LineHeight}" LetterSpacing="{TemplateBinding LetterSpacing}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </Window.Resources>
   <Grid>
   <DockPanel x:Name="Page">
     <Border DockPanel.Dock="Top" Background="{DynamicResource Brand}" Padding="{DynamicResource RibbonPadding}">
@@ -53,6 +70,8 @@
                 </Button>
                 <ComboBox x:Name="ColourBox" Width="190" PlaceholderText="Colour" SelectionChanged="OnColourChanged"
                           ToolTip.Tip="Colour of the selected text" AutomationProperties.Name="Text colour" />
+                <ComboBox x:Name="HighlightBox" Width="140" PlaceholderText="Highlight" SelectionChanged="OnHighlightChanged" AutomationProperties.Name="Highlight colour" />
+                <ComboBox x:Name="CharacterStyleBox" Width="170" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
               </WrapPanel>
             </StackPanel>
           </local:RibbonGroup>
@@ -161,7 +180,7 @@
                 <TextBlock Grid.Column="0" Text="{Binding Marker}" IsVisible="{Binding HasMarker}" Width="{Binding MarkerWidth}"
                            TextAlignment="Right" Padding="0,0,8,0" Margin="0,5,0,0" FontSize="{Binding Size}"
                            IsHitTestVisible="False" Foreground="{DynamicResource OnSurface}" />
-                <TextBox Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
+                <TextBox Grid.Column="1" Theme="{StaticResource RichBox}" Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
                          TextAlignment="{Binding Align}" FontWeight="{Binding Weight}" FontStyle="{Binding Style}"
                          Margin="0,0,0,8" AutomationProperties.Name="{Binding Label}" />
               </Grid>

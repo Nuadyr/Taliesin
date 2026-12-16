@@ -35,7 +35,7 @@ public sealed partial class DocxPackage
     private string? FontIn(XElement paragraph, XElement? run)
     {
         if (FontName(run?.Element(_w + "rPr")?.Element(_w + "rFonts")) is { } own) return own;
-        foreach (var style in StyleChain(paragraph))
+        foreach (var style in CharacterChain(run).Concat(StyleChain(paragraph)))
             if (FontName(style.Element(_w + "rPr")?.Element(_w + "rFonts")) is { } inherited) return inherited;
         return FontName(DocumentDefaults("rPrDefault", "rPr", "rFonts"));
     }
@@ -96,7 +96,7 @@ public sealed partial class DocxPackage
             var paragraph = ParagraphOf(run);
             run.Element(_w + "rPr")?.Element(_w + "color")?.Remove();
             // Automatic only needs writing out when the paragraph's style would otherwise colour the text.
-            if (automatic && (string?)InheritedRunProperty(paragraph, "color")?.Attribute(_w + "val") is null or AutomaticColour) return;
+            if (automatic && (string?)RunProperty(paragraph, run, "color")?.Attribute(_w + "val") is null or AutomaticColour) return;
             PutInOrder(RunProperties(run), new XElement(_w + "color", new XAttribute(_w + "val", automatic ? AutomaticColour : colour.ToUpperInvariant())), RunOrder);
         });
     }
