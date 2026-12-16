@@ -283,16 +283,13 @@ public partial class MainWindow
 
     private Button StyleButton(string id, string name)
     {
-        var sample = new TextBlock
+        var caption = new TextBlock
         {
-            Text = StyleSample, HorizontalAlignment = HorizontalAlignment.Center,
-            FontWeight = name.StartsWith(HeadingPrefix, StringComparison.Ordinal) ? FontWeight.Bold : FontWeight.Normal
+            Text = name, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = name.StartsWith(HeadingPrefix, StringComparison.Ordinal) || name == "Title" ? FontWeight.Bold : FontWeight.Normal
         };
-        if (name == "Title") sample.FontSize = 22;
-        else sample.Bind(TextBlock.FontSizeProperty, sample.GetResourceObservable("RibbonSample"));
-        var caption = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         caption.Bind(TextBlock.FontSizeProperty, caption.GetResourceObservable("RibbonCaption"));
-        var button = new Button { Tag = id, Content = new StackPanel { Children = { sample, caption } } };
+        var button = new Button { Tag = id, Content = caption };
         button.Classes.Add("ribbon");
         button.Classes.Add("style");
         button.Click += (_, _) => ApplyStyle(id);

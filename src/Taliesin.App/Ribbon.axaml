@@ -7,8 +7,8 @@
     <x:Double x:Key="RibbonIcon">20</x:Double>
     <x:Double x:Key="RibbonCaption">12</x:Double>
     <x:Double x:Key="RibbonSample">18</x:Double>
-    <x:Double x:Key="RibbonStyleWidth">64</x:Double>
-    <x:Double x:Key="RibbonGalleryWidth">268</x:Double>
+    <x:Double x:Key="RibbonStyleWidth">72</x:Double>
+    <x:Double x:Key="RibbonGalleryWidth">304</x:Double>
     <Thickness x:Key="RibbonPadding">8,4</Thickness>
     <Thickness x:Key="RibbonGroupMargin">0,4</Thickness>
     <Thickness x:Key="RibbonHairline">1</Thickness>
@@ -96,7 +96,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource OnSurface}" />
   </Style>
   <Style Selector="Button.style">
-    <Setter Property="Height" Value="68" />
+    <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="2" />
   </Style>
   <Style Selector="Button.style /template/ ContentPresenter#PART_ContentPresenter">

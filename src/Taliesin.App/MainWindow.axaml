@@ -19,6 +19,19 @@
           </Border>
         </ControlTemplate>
       </Setter>
+      <!-- No box round a paragraph: the page shows only the text, caret and selection. -->
+      <Style Selector="^ /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+      <Style Selector="^:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
     </ControlTheme>
   </Window.Resources>
   <Grid>
@@ -58,7 +71,7 @@
           <local:RibbonGroup Header="Font">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <ComboBox x:Name="FontBox" Width="236" PlaceholderText="Font" SelectionChanged="OnFontChanged"
+                <ComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
                           ToolTip.Tip="Font of the selected text" AutomationProperties.Name="Font" />
                 <Button x:Name="LargerButton" Classes="ribbon" Click="OnLarger" ToolTip.Tip="Larger text (Ctrl+])" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
@@ -91,7 +104,7 @@
                     <Border Height="3" Background="#FFE600" />
                   </StackPanel>
                 </Grid>
-                <ComboBox x:Name="CharacterStyleBox" Width="96" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
+                <ComboBox x:Name="CharacterStyleBox" Width="116" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
               </WrapPanel>
             </StackPanel>
           </local:RibbonGroup>
@@ -128,14 +141,14 @@
             </StackPanel>
           </local:RibbonGroup>
           <local:RibbonGroup Header="Styles">
-            <ScrollViewer MaxWidth="{DynamicResource RibbonGalleryWidth}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-              <StackPanel x:Name="StyleGallery" Orientation="Horizontal" Spacing="{DynamicResource RibbonGap}"
-                          AutomationProperties.Name="Paragraph styles" />
+            <ScrollViewer Width="{DynamicResource RibbonGalleryWidth}" MaxHeight="68" HorizontalScrollBarVisibility="Disabled">
+              <WrapPanel x:Name="StyleGallery" ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}"
+                         AutomationProperties.Name="Paragraph styles" />
             </ScrollViewer>
           </local:RibbonGroup>
           </WrapPanel>
           <local:RibbonGroup Header="Editing">
-            <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
+            <WrapPanel MaxWidth="68" ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
               <Button x:Name="FindButton" IsEnabled="False" Classes="ribbon" Click="OnFindButton" ToolTip.Tip="Find and replace (Ctrl+F)" AutomationProperties.Name="Find and replace">
                 <Path Classes="icon" Data="{StaticResource IconFind}" />
               </Button>

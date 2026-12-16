@@ -215,6 +215,70 @@ foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
     Check(!dialog.IsVisible, $"Escape closes the dialog ({name})");
 }
 
+// A screenshot of each interaction, in both themes.
+void Shot(string name)
+{
+    foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+    {
+        Application.Current!.RequestedThemeVariant = theme;
+        Dispatcher.UIThread.RunJobs();
+        Capture($"{name}-{theme.ToString().ToLowerInvariant()}");
+    }
+}
+void Pick(int paragraph, string words)
+{
+    var box = Boxes()[paragraph];
+    box.Focus();
+    var at = box.Text!.IndexOf(words, StringComparison.Ordinal);
+    box.Select(at, at + words.Length);
+    Dispatcher.UIThread.RunJobs();
+}
+T Named<T>(string name) where T : Control => window.FindControl<T>(name)!;
+
+window.NewDocument();
+window.PasteText(Boxes()[0], "Bold, italic, underlined and highlighted words\nA second paragraph");
+Dispatcher.UIThread.RunJobs();
+Pick(0, "Bold"); Press(PhysicalKey.B);
+Pick(0, "italic"); Press(PhysicalKey.I);
+Pick(0, "underlined"); Press(PhysicalKey.U);
+Pick(0, "highlighted"); Named<ComboBox>("HighlightBox").SelectedIndex = 1;
+Dispatcher.UIThread.RunJobs();
+Shot("format");
+Pick(0, "words"); Shot("selection");
+foreach (var name in new[] { "FontBox", "ColourBox", "HighlightBox", "CharacterStyleBox" })
+{
+    Named<ComboBox>(name).IsDropDownOpen = true;
+    Shot($"menu-{name}");
+    Named<ComboBox>(name).IsDropDownOpen = false;
+}
+window.ApplyStyle("Heading2"); Shot("style");
+Boxes()[1].Focus(); window.ToggleList(ListKind.Bullet); Shot("list-bullet");
+window.ToggleList(ListKind.Number); Shot("list-number");
+Press(PhysicalKey.E); Shot("align-centre");
+Press(PhysicalKey.R); Shot("align-right");
+var bold = Named<Button>("BoldButton");
+window.MouseMove(bold.TranslatePoint(new Point(16, 16), window)!.Value); Shot("hover");
+Boxes()[0].Focus(); Boxes()[0].SelectAll(); Press(PhysicalKey.A); Shot("select-all");
+Boxes()[0].Focus(); Press(PhysicalKey.F); Shot("find");
+Press(PhysicalKey.Escape, RawInputModifiers.None);
+Boxes()[0].Focus(); Press(PhysicalKey.H); Shot("replace");
+Press(PhysicalKey.Escape, RawInputModifiers.None);
+var tabs = window.GetVisualDescendants().OfType<TabControl>().First();
+tabs.SelectedIndex = 1; Shot("page-layout");
+foreach (var name in new[] { "PaperBox", "OrientationBox", "MarginBox" })
+{
+    Named<ComboBox>(name).IsDropDownOpen = true;
+    Shot($"menu-{name}");
+    Named<ComboBox>(name).IsDropDownOpen = false;
+}
+Named<ComboBox>("OrientationBox").SelectedIndex = 1; Shot("landscape");
+tabs.SelectedIndex = 0;
+window.Close(); Shot("discard");
+Press(PhysicalKey.Escape, RawInputModifiers.None);
+window.LoadDocument(sample);
+Boxes()[0].Focus();
+Press(PhysicalKey.H, RawInputModifiers.Control | RawInputModifiers.Shift); Shot("history");
+
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
 
 // Saving checks the file with Python, which finishes on the UI thread's queue, so keep that queue running while waiting.
