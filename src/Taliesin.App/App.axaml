@@ -9,8 +9,6 @@
       <StreamGeometry x:Key="IconSave">M12 4V15 M7 10L12 15L17 10 M5 20H19</StreamGeometry>
       <StreamGeometry x:Key="IconInfo">M12 11V17 M12 7V7.1 M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3</StreamGeometry>
       <StreamGeometry x:Key="IconFind">M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4 M16 16L21 21</StreamGeometry>
-      <StreamGeometry x:Key="IconAdd">M12 5V19 M5 12H19</StreamGeometry>
-      <StreamGeometry x:Key="IconDelete">M4 7H20 M9 7V4H15V7 M6 7L7 20H17L18 7</StreamGeometry>
       <StreamGeometry x:Key="IconAlignLeft">M4 6H20 M4 10H14 M4 14H20 M4 18H14</StreamGeometry>
       <StreamGeometry x:Key="IconAlignCenter">M4 6H20 M7 10H17 M4 14H20 M7 18H17</StreamGeometry>
       <StreamGeometry x:Key="IconAlignRight">M4 6H20 M10 10H20 M4 14H20 M10 18H20</StreamGeometry>

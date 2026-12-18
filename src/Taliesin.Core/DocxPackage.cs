@@ -101,6 +101,8 @@ public sealed partial class DocxPackage
         {
             var copy = new XElement(format);
             copy.Elements(_w + "sectPr").Remove();
+            // A page break stays where it was: splitting a paragraph never adds a second one.
+            copy.Elements(_w + "pageBreakBefore").Remove();
             created.Add(copy);
         }
         if (paragraph.Elements().All(e => e.Name == _w + "pPr" || e.Name == _w + "r"))
@@ -635,6 +637,22 @@ public sealed partial class DocxPackage
         IsDirty = true;
     }
 
+    /// <summary>Starts a paragraph on a new page, or stops it doing so.</summary>
+    public void SetPageBreakBefore(int index, bool on)
+    {
+        var paragraph = ParagraphElements()[index];
+        var properties = paragraph.Element(_w + "pPr");
+        if (properties is null)
+        {
+            if (!on) return;
+            properties = new XElement(_w + "pPr");
+            paragraph.AddFirst(properties);
+        }
+        properties.Element(_w + "pageBreakBefore")?.Remove();
+        if (on) PutInOrder(properties, new XElement(_w + "pageBreakBefore"), ParagraphOrder);
+        IsDirty = true;
+    }
+
     /// <summary>How each paragraph looks as a whole, for showing it on screen.</summary>
     public IReadOnlyList<ParagraphFormat> Formats()
     {
@@ -667,7 +685,8 @@ public sealed partial class DocxPackage
         var (styleId, styleName) = StyleOf(paragraph);
         return new ParagraphFormat(
             align, All(RunFormat.Bold), All(RunFormat.Italic), All(RunFormat.Underline), sizes.Count == 1 ? sizes[default] : null,
-            styleId, styleName, Shared(r => FontIn(paragraph, r) ?? string.Empty), Shared(r => ColourIn(paragraph, r)), list, SpansOf(paragraph));
+            styleId, styleName, Shared(r => FontIn(paragraph, r) ?? string.Empty), Shared(r => ColourIn(paragraph, r)), list, SpansOf(paragraph),
+            paragraph.Element(_w + "pPr")?.Element(_w + "pageBreakBefore") is { } pageBreak && IsOn(pageBreak));
     }
 
     public IReadOnlyList<TextSpan> Spans(int index) => SpansOf(ParagraphElements()[index]);

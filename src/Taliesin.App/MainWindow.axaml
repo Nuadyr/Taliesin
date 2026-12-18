@@ -45,26 +45,26 @@
         <Image Source="/Assets/taliesin.png" Width="{DynamicResource RibbonTarget}" Height="{DynamicResource RibbonTarget}" />
         <TextBlock Text="{StaticResource AppName}" FontFamily="{StaticResource TitleFont}" VerticalAlignment="Center"
                    Margin="{DynamicResource RibbonPadding}" FontWeight="SemiBold" Foreground="{DynamicResource OnBrand}" />
-        <Button HotKey="Ctrl+N" Click="OnNew" Classes="flat">
+        <Button HotKey="Ctrl+N" Click="OnNew" Classes="flat" ToolTip.Tip="New (Ctrl+N)">
           <AccessText Text="_New" />
         </Button>
-        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="flat">
+        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="flat" ToolTip.Tip="Open (Ctrl+O)">
           <AccessText Text="_Open" />
         </Button>
-        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="flat save">
+        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="flat save" ToolTip.Tip="Save (Ctrl+S)">
           <AccessText Text="_Save" />
         </Button>
-        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="flat">
+        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="flat" ToolTip.Tip="Save as (Ctrl+Shift+S or F12)">
           <AccessText Text="Save _as" />
         </Button>
-        <Button x:Name="HistoryButton" IsEnabled="False" Click="OnHistory" Classes="flat" ToolTip.Tip="Version history (Ctrl+Shift+H)">
+        <Button x:Name="HistoryButton" IsEnabled="False" Click="OnHistory" Classes="flat" ToolTip.Tip="Version history (Ctrl+Alt+Shift+H)">
           <AccessText Text="_History" />
         </Button>
         
       </WrapPanel>
       </DockPanel>
     </Border>
-    <TabControl DockPanel.Dock="Top" Padding="0" Background="{DynamicResource SurfaceContainerHigh}" AutomationProperties.Name="Ribbon">
+    <TabControl x:Name="RibbonTabs" DockPanel.Dock="Top" Padding="0" Background="{DynamicResource SurfaceContainerHigh}" AutomationProperties.Name="Ribbon">
       <TabItem Header="Home" Theme="{DynamicResource RibbonTab}">
         <WrapPanel Background="{DynamicResource Surface}">
           <WrapPanel x:Name="FormatBar" IsEnabled="False">
@@ -72,11 +72,11 @@
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
                 <ComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
-                          ToolTip.Tip="Font of the selected text" AutomationProperties.Name="Font" />
-                <Button x:Name="LargerButton" Classes="ribbon" Click="OnLarger" ToolTip.Tip="Larger text (Ctrl+])" AutomationProperties.Name="Larger text">
+                          ToolTip.Tip="Font" AutomationProperties.Name="Font" />
+                <Button x:Name="LargerButton" Classes="ribbon" Click="OnLarger" ToolTip.Tip="Larger text (Ctrl+Shift+&gt; or Ctrl+])" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
                 </Button>
-                <Button x:Name="SmallerButton" Classes="ribbon" Click="OnSmaller" ToolTip.Tip="Smaller text (Ctrl+[)" AutomationProperties.Name="Smaller text">
+                <Button x:Name="SmallerButton" Classes="ribbon" Click="OnSmaller" ToolTip.Tip="Smaller text (Ctrl+Shift+&lt; or Ctrl+[)" AutomationProperties.Name="Smaller text">
                   <TextBlock Text="A−" />
                 </Button>
               </WrapPanel>
@@ -111,16 +111,16 @@
           <local:RibbonGroup Header="Paragraph">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <Button x:Name="BulletsButton" Classes="ribbon" Click="OnBullets" ToolTip.Tip="Bulleted list (Shift+F12)" AutomationProperties.Name="Bulleted list">
+                <Button x:Name="BulletsButton" Classes="ribbon" Click="OnBullets" ToolTip.Tip="Bulleted list (Ctrl+Shift+L or Ctrl+Shift+8)" AutomationProperties.Name="Bulleted list">
                   <Path Classes="icon" Data="{StaticResource IconBullets}" />
                 </Button>
-                <Button x:Name="NumbersButton" Classes="ribbon" Click="OnNumbers" ToolTip.Tip="Numbered list (F12)" AutomationProperties.Name="Numbered list">
+                <Button x:Name="NumbersButton" Classes="ribbon" Click="OnNumbers" ToolTip.Tip="Numbered list (Ctrl+Shift+7)" AutomationProperties.Name="Numbered list">
                   <Path Classes="icon" Data="{StaticResource IconNumbers}" />
                 </Button>
-                <Button x:Name="OutdentButton" Classes="ribbon" Click="OnListOut" ToolTip.Tip="Move out one list level (Alt+Shift+Left)" AutomationProperties.Name="Move out one list level">
+                <Button x:Name="OutdentButton" Classes="ribbon" Click="OnListOut" ToolTip.Tip="Move out one list level (Shift+Tab or Alt+Shift+Left)" AutomationProperties.Name="Move out one list level">
                   <Path Classes="icon" Data="{StaticResource IconOutdent}" />
                 </Button>
-                <Button x:Name="IndentButton" Classes="ribbon" Click="OnListIn" ToolTip.Tip="Move in one list level (Alt+Shift+Right)" AutomationProperties.Name="Move in one list level">
+                <Button x:Name="IndentButton" Classes="ribbon" Click="OnListIn" ToolTip.Tip="Move in one list level (Tab or Alt+Shift+Right)" AutomationProperties.Name="Move in one list level">
                   <Path Classes="icon" Data="{StaticResource IconIndent}" />
                 </Button>
               </WrapPanel>
@@ -149,14 +149,8 @@
           </WrapPanel>
           <local:RibbonGroup Header="Editing">
             <WrapPanel MaxWidth="68" ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-              <Button x:Name="FindButton" IsEnabled="False" Classes="ribbon" Click="OnFindButton" ToolTip.Tip="Find and replace (Ctrl+F)" AutomationProperties.Name="Find and replace">
+              <Button x:Name="FindButton" IsEnabled="False" Classes="ribbon" Click="OnFindButton" ToolTip.Tip="Find (Ctrl+F) and replace (Ctrl+H)" AutomationProperties.Name="Find and replace">
                 <Path Classes="icon" Data="{StaticResource IconFind}" />
-              </Button>
-              <Button x:Name="AddParagraphButton" IsEnabled="False" Classes="ribbon" Click="OnAddParagraph" ToolTip.Tip="Add a paragraph below (Ctrl+Enter)" AutomationProperties.Name="Add paragraph">
-                <Path Classes="icon" Data="{StaticResource IconAdd}" />
-              </Button>
-              <Button x:Name="DeleteParagraphButton" IsEnabled="False" Classes="ribbon" Click="OnDeleteParagraph" ToolTip.Tip="Delete this paragraph (Ctrl+Shift+Delete)" AutomationProperties.Name="Delete paragraph">
-                <Path Classes="icon" Data="{StaticResource IconDelete}" />
               </Button>
             </WrapPanel>
           </local:RibbonGroup>
@@ -205,18 +199,25 @@
                Foreground="{DynamicResource OnSurfaceVariant}" />
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
-      <ScrollViewer>
+      <ScrollViewer x:Name="DocumentScroll">
         <ItemsControl x:Name="Paragraphs" AutomationProperties.Name="Document paragraphs">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:ParagraphItem">
-              <Grid ColumnDefinitions="Auto,*" Margin="{Binding Indent}">
-                <TextBlock Grid.Column="0" Text="{Binding Marker}" IsVisible="{Binding HasMarker}" Width="{Binding MarkerWidth}"
-                           TextAlignment="Right" Padding="0,0,8,0" Margin="0,5,0,0" FontSize="{Binding Size}"
-                           IsHitTestVisible="False" Foreground="{DynamicResource OnSurface}" />
-                <TextBox Grid.Column="1" Theme="{StaticResource RichBox}" Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
-                         TextAlignment="{Binding Align}" FontWeight="{Binding Weight}" FontStyle="{Binding Style}"
-                         Margin="0,0,0,8" AutomationProperties.Name="{Binding Label}" />
-              </Grid>
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto,*" Margin="0,0,0,8" IsVisible="{Binding HasPageBreak}" IsHitTestVisible="False">
+                  <Border Height="1" VerticalAlignment="Center" Background="{DynamicResource Outline}" />
+                  <TextBlock Grid.Column="1" Text="Page break" Margin="8,0" FontSize="12" Foreground="{DynamicResource OnSurfaceVariant}" />
+                  <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource Outline}" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" Margin="{Binding Indent}">
+                  <TextBlock Grid.Column="0" Text="{Binding Marker}" IsVisible="{Binding HasMarker}" Width="{Binding MarkerWidth}"
+                             TextAlignment="Right" Padding="0,0,8,0" Margin="0,5,0,0" FontSize="{Binding Size}"
+                             IsHitTestVisible="False" Foreground="{DynamicResource OnSurface}" />
+                  <TextBox Grid.Column="1" Theme="{StaticResource RichBox}" Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
+                           TextAlignment="{Binding Align}" FontWeight="{Binding Weight}" FontStyle="{Binding Style}"
+                           Margin="0,0,0,8" AutomationProperties.Name="{Binding Label}" />
+                </Grid>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

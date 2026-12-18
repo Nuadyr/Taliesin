@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -50,6 +51,9 @@ public partial class MainWindow : Window
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(GotFocusEvent, new EventHandler<RoutedEventArgs>(OnAnyGotFocus), RoutingStrategies.Bubble);
+        // Every way of pasting (Ctrl+V, Shift+Insert, the menu) comes through here, so line breaks always become paragraphs.
+        AddHandler(TextBox.PastingFromClipboardEvent, OnPasting);
+        Paragraphs.AddHandler(KeyDownEvent, OnCaretAtEdge, RoutingStrategies.Bubble);
     }
 
     private void OnAnyGotFocus(object? sender, RoutedEventArgs e)
@@ -62,8 +66,13 @@ public partial class MainWindow : Window
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (HistoryPanel.IsVisible) return;
+        var source = e.Source as Visual;
+        // A right-click, or a choice from its menu, acts on the selection, so it must leave it alone.
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || source?.FindAncestorOfType<MenuItem>(includeSelf: true) is not null) return;
         RememberSelection();
         if (_allSelected) SelectDocument(false);
+        // Clicking in the text gives up formatting that was waiting for the next words typed.
+        if (source?.FindAncestorOfType<TextBox>(includeSelf: true) is { DataContext: ParagraphItem }) _pending = null;
     }
 
     private List<TextBox> Boxes() => Paragraphs.GetVisualDescendants().OfType<TextBox>().ToList();
@@ -102,8 +111,6 @@ public partial class MainWindow : Window
         ShowParagraphs();
         FormatBar.IsEnabled = true;
         FindButton.IsEnabled = true;
-        AddParagraphButton.IsEnabled = true;
-        DeleteParagraphButton.IsEnabled = true;
         SaveButton.IsEnabled = true;
         SaveAsButton.IsEnabled = true;
         HistoryButton.IsEnabled = true;
@@ -111,13 +118,14 @@ public partial class MainWindow : Window
         Status.Text = status;
     }
 
-    private void ShowParagraphs(int? focusIndex = null, int caret = default)
+    private void ShowParagraphs(int? focusIndex = null, int caret = default, bool focus = true)
     {
         if (_document is null) return;
         var document = _document;
         _allSelected = false;
         _rememberedAll = false;
         _remembered = null;
+        _pending = null;
         RefreshPage();
         var formats = document.Formats();
         _formats = formats;
@@ -132,13 +140,15 @@ public partial class MainWindow : Window
         var box = Boxes().ElementAtOrDefault(target);
         if (box is null) return;
         _current = target;
-        box.Focus();
+        if (focus) box.Focus();
         box.CaretIndex = caret;
         box.BringIntoView();
+        if (!focus) SyncBar(target);
     }
 
     private void OnTextEdited(int index)
     {
+        _pending = null;
         _history?.Record(coalesce: index == _lastTyped);
         _lastTyped = index;
         UpdateTitle();
@@ -169,147 +179,19 @@ public partial class MainWindow : Window
         UpdateTitle();
     }
 
-    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (_document is null || Dialog.IsVisible || HistoryPanel.IsVisible) return;
-        RememberSelection();
-        var box = e.Source as TextBox;
-        var inDocument = box?.DataContext is ParagraphItem;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-
-        if (ctrl && shift && e.Key == Key.H)
-        {
-            e.Handled = true;
-            _ = Run("Couldn't open version history", "Try again.", OpenHistory);
-            return;
-        }
-
-        if (box is not null && !inDocument)
-        {
-            if (e.Key == Key.Escape) { e.Handled = true; OnCloseFind(null, e); }
-            else if (e.Key == Key.Enter && box == FindBox) { e.Handled = true; FindNext(shift); }
-            else if (e.Key == Key.Enter && box == ReplaceBox) { e.Handled = true; ReplaceCurrent(); }
-            else if (ctrl && e.Key == Key.F) { e.Handled = true; OpenFind(false, null); }
-            else if (ctrl && e.Key == Key.H) { e.Handled = true; OpenFind(true, null); }
-            return;
-        }
-
-        if (ctrl && (e.Key == Key.Z || e.Key == Key.Y))
-        {
-            e.Handled = true;
-            Step(undo: e.Key == Key.Z && !shift, box);
-            return;
-        }
-        if (ctrl && (e.Key == Key.F || e.Key == Key.H))
-        {
-            e.Handled = true;
-            OpenFind(e.Key == Key.H, box);
-            return;
-        }
-        if (e.Key == Key.F3)
-        {
-            e.Handled = true;
-            FindNext(shift);
-            return;
-        }
-        if (e.Key == Key.Escape && FindBar.IsVisible)
-        {
-            e.Handled = true;
-            OnCloseFind(null, e);
-            return;
-        }
-        if (!inDocument) return;
-
-        if ((ctrl && FormatKey(e.Key, shift)) || ListKey(e))
-        {
-            e.Handled = true;
-            return;
-        }
-
-        if (_allSelected)
-        {
-            if (ctrl && e.Key == Key.A) { e.Handled = true; return; }
-            if (ctrl && e.Key == Key.C) { e.Handled = true; _ = Run("Couldn't copy", "Try again.", CopyAll); return; }
-            if (ctrl && e.Key == Key.X) { e.Handled = true; _ = Run("Couldn't cut", "Try again.", CutAll); return; }
-            if (ctrl && e.Key == Key.V) { e.Handled = true; _ = Run("Couldn't paste", "Try again.", () => PasteAsync(box)); return; }
-            if (e.Key == Key.Back || e.Key == Key.Delete) { e.Handled = true; ReplaceDocument(string.Empty); return; }
-            if (!IsModifier(e.Key)) SelectDocument(false);
-        }
-
-        var item = (ParagraphItem)box!.DataContext!;
-        var length = box.Text?.Length ?? default;
-        var noSelection = box.SelectionStart == box.SelectionEnd;
-        if (ctrl && e.Key == Key.A && (noSelection ? length == default : Math.Abs(box.SelectionEnd - box.SelectionStart) == length)
-            && _document.Paragraphs().Count > 1)
-        {
-            e.Handled = true;
-            SelectDocument(true);
-        }
-        else if (ctrl && e.Key == Key.V)
-        {
-            e.Handled = true;
-            _ = Run("Couldn't paste", "Try again.", () => PasteAsync(box));
-        }
-        else if (ctrl && e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            AddParagraphAfter(item.Index);
-        }
-        else if (ctrl && shift && e.Key == Key.Delete)
-        {
-            e.Handled = true;
-            DeleteParagraph(item.Index);
-        }
-        else if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            SplitAtCaret(item, box);
-        }
-        else if (e.Key == Key.Back && box.CaretIndex == default && noSelection && item.Index > default(int))
-        {
-            e.Handled = true;
-            if (_document.MergeWithPrevious(item.Index) is { } joinAt)
-            {
-                StructureChanged();
-                ShowParagraphs(item.Index - 1, joinAt);
-                Status.Text = "Paragraphs joined.";
-            }
-            else Status.Text = "Can't join these paragraphs. Something other than plain text is in the way.";
-        }
-        else if (e.Key == Key.Delete && !ctrl && box.CaretIndex == length && noSelection && item.Index + 1 < _document.Paragraphs().Count)
-        {
-            e.Handled = true;
-            if (_document.MergeWithPrevious(item.Index + 1) is { } joinAt)
-            {
-                StructureChanged();
-                ShowParagraphs(item.Index, joinAt);
-                Status.Text = "Paragraphs joined.";
-            }
-            else Status.Text = "Can't join these paragraphs. Something other than plain text is in the way.";
-        }
-    }
-
-    private void OnPreviewTextInput(object? sender, TextInputEventArgs e)
-    {
-        if (!_allSelected || _document is null || string.IsNullOrEmpty(e.Text)) return;
-        if (e.Source is not TextBox { DataContext: ParagraphItem }) return;
-        e.Handled = true;
-        ReplaceDocument(e.Text);
-    }
-
-    private static bool IsModifier(Key key) =>
-        key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
-
     // ---- Whole-document selection, clipboard ----
 
-    /// <summary>Selects or deselects every paragraph. While selected, copy, cut, paste, Delete and typing act on the whole document.</summary>
+    /// <summary>Selects or deselects every paragraph. While selected, copy, cut, paste, Delete, typing and formatting act on the whole document.</summary>
     public void SelectDocument(bool selected)
     {
         _allSelected = selected;
         Paragraphs.UpdateLayout();
-        foreach (var box in Boxes()) box.Classes.Set("docselected", selected);
-        if (selected) Status.Text = "Whole document selected. Copy it, or press Delete to clear it.";
+        foreach (var box in Boxes())
+        {
+            box.Classes.Set("docselected", selected);
+            if (selected) box.ClearSelection();
+        }
+        if (selected) Status.Text = "Whole document selected.";
     }
 
     private string AllText() => string.Join("\n", _document!.Paragraphs());
@@ -339,6 +221,14 @@ public partial class MainWindow : Window
         Status.Text = text.Length == default ? "Document cleared." : "Document replaced.";
     }
 
+    private void OnPasting(object? sender, RoutedEventArgs e)
+    {
+        // The find and replace boxes paste as any text box does.
+        if (e.Source is not TextBox { DataContext: ParagraphItem } box) return;
+        e.Handled = true;
+        _ = Run("Couldn't paste", "Try again.", () => PasteAsync(box));
+    }
+
     private async Task PasteAsync(TextBox? box)
     {
         var text = Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
@@ -364,37 +254,85 @@ public partial class MainWindow : Window
         Status.Text = paragraph > item.Index ? "Pasted. New paragraphs added." : "Pasted.";
     }
 
-    // ---- Adding and deleting paragraphs ----
-
-    private void OnAddParagraph(object? sender, RoutedEventArgs e) => AddParagraphAfter(_current);
-
-    private void OnDeleteParagraph(object? sender, RoutedEventArgs e) => DeleteParagraph(_current);
+    // ---- Editing ----
 
     private int Clamped(int index) => Math.Clamp(index, default, Math.Max(default, _document!.Paragraphs().Count - 1));
 
-    public void AddParagraphAfter(int index)
+    /// <summary>Puts a line break or tab where the caret is, in place of any selection.</summary>
+    private void InsertAtSelection(ParagraphItem item, TextBox box, string text)
     {
-        if (_document is null) return;
-        index = Clamped(index);
-        _document.SplitParagraph(index, int.MaxValue);
-        _document.ApplyNextStyle(index + 1);
-        StructureChanged();
-        ShowParagraphs(index + 1);
-        Status.Text = "Paragraph added.";
-    }
-
-    public void DeleteParagraph(int index)
-    {
-        if (_document is null) return;
-        index = Clamped(index);
-        if (!_document.DeleteParagraph(index))
+        var (start, selected) = SelectionOf(box);
+        if (_pending is { } next && next.Index == item.Index && next.Caret == box.CaretIndex)
         {
-            Status.Text = "Can't delete this paragraph. Something other than plain text is in the way.";
+            TypeFormatted(box, text, next);
             return;
         }
+        _document!.ReplaceText(item.Index, start, selected, text);
         StructureChanged();
-        ShowParagraphs(Clamped(index));
-        Status.Text = "Paragraph deleted.";
+        ShowParagraphs(item.Index, start + text.Length);
+    }
+
+    /// <summary>Ctrl+Enter: what follows the caret starts on a new page.</summary>
+    private void InsertPageBreak(ParagraphItem item, TextBox box)
+    {
+        SplitAt(item, box);
+        _document!.SetPageBreakBefore(item.Index + 1, true);
+        StructureChanged();
+        ShowParagraphs(item.Index + 1);
+        Status.Text = "Page break added.";
+    }
+
+    /// <summary>Splits the paragraph at the caret, removing any selection. At the end, the new one gets the style that follows.</summary>
+    private void SplitAt(ParagraphItem item, TextBox box)
+    {
+        var document = _document!;
+        var (start, selected) = SelectionOf(box);
+        var atEnd = start + selected >= (box.Text?.Length ?? 0);
+        if (selected > 0) document.ReplaceText(item.Index, start, selected, string.Empty);
+        document.SplitParagraph(item.Index, start);
+        if (atEnd) document.ApplyNextStyle(item.Index + 1);
+    }
+
+    /// <summary>Backspace at the start of a paragraph takes away, in turn, its list marker, its page break, then the break between paragraphs.</summary>
+    private void BackspaceAtStart(ParagraphItem item)
+    {
+        var format = _formats.ElementAtOrDefault(item.Index);
+        if (format?.List is not null)
+        {
+            _document!.SetList([item.Index], ListKind.None);
+            StructureChanged();
+            ShowParagraphs(item.Index);
+            Status.Text = "Taken out of the list.";
+        }
+        else if (format?.PageBreakBefore == true) RemovePageBreak(item.Index, item.Index, 0);
+        else if (item.Index > 0) Join(item.Index, item.Index - 1);
+    }
+
+    /// <summary>Delete at the end of a paragraph removes a page break that follows it, else joins the next paragraph on.</summary>
+    private void DeleteAtEnd(ParagraphItem item)
+    {
+        var next = item.Index + 1;
+        if (_formats.ElementAtOrDefault(next)?.PageBreakBefore == true) RemovePageBreak(next, item.Index, int.MaxValue);
+        else Join(next, item.Index);
+    }
+
+    private void RemovePageBreak(int index, int caretParagraph, int caret)
+    {
+        _document!.SetPageBreakBefore(index, false);
+        StructureChanged();
+        ShowParagraphs(caretParagraph, Math.Min(caret, _document.Paragraphs()[caretParagraph].Length));
+        Status.Text = "Page break removed.";
+    }
+
+    private void Join(int index, int into)
+    {
+        if (_document!.MergeWithPrevious(index) is { } joinAt)
+        {
+            StructureChanged();
+            ShowParagraphs(into, joinAt);
+            Status.Text = "Paragraphs joined.";
+        }
+        else Status.Text = "Can't join these paragraphs. Something other than plain text is in the way.";
     }
 
     // ---- Find and replace ----
@@ -431,6 +369,8 @@ public partial class MainWindow : Window
 
     private void OnReplaceAll(object? sender, RoutedEventArgs e) => ReplaceAllMatches();
 
+    private bool InFindBar => FocusManager?.GetFocusedElement() is Visual focused && FindBar.IsVisualAncestorOf(focused);
+
     /// <summary>Selects the next (or previous) match in the document, wrapping round.</summary>
     public bool FindNext(bool backwards)
     {
@@ -454,8 +394,11 @@ public partial class MainWindow : Window
         }
         var target = Boxes().ElementAtOrDefault(hit.Paragraph);
         if (target is null) return false;
+        if (_allSelected) SelectDocument(false);
+        foreach (var other in Boxes().Where(b => b.SelectionStart != b.SelectionEnd)) other.ClearSelection();
         _current = hit.Paragraph;
-        target.Focus();
+        // From the find bar, focus stays there, so pressing Enter again finds the next match instead of editing the text.
+        if (!InFindBar) target.Focus();
         target.Select(hit.Start, hit.Start + needle.Length);
         target.BringIntoView();
         var total = _document.CountMatches(needle, MatchCaseOn);
@@ -478,7 +421,7 @@ public partial class MainWindow : Window
                 var replacement = ReplaceBox.Text ?? string.Empty;
                 _document.ReplaceText(_current, start, length, replacement);
                 StructureChanged();
-                ShowParagraphs(_current, start + replacement.Length);
+                ShowParagraphs(_current, start + replacement.Length, focus: !InFindBar);
                 if (!FindNext(false)) Status.Text = "Replaced. No more matches.";
                 return;
             }

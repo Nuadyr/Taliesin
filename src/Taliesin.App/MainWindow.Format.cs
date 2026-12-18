@@ -35,29 +35,7 @@ public partial class MainWindow
     private bool _rememberedAll;
     private (int Index, int Start, int End)? _remembered;
     private IReadOnlyList<ParagraphFormat> _formats = [];
-
-    /// <summary>Runs a formatting shortcut. Returns true when the key was one (Ctrl+B, I, U, L, E, R, J, [ and ], and Ctrl+0 to Ctrl+6 for paragraph styles).</summary>
-    private bool FormatKey(Key key, bool shift)
-    {
-        if (key >= Key.D0 && key <= Key.D6)
-        {
-            ApplyNamedStyle(key == Key.D0 ? "Normal" : $"Heading {key - Key.D0}");
-            return true;
-        }
-        switch (key)
-        {
-            case Key.B: ToggleFormat(RunFormat.Bold); return true;
-            case Key.I: ToggleFormat(RunFormat.Italic); return true;
-            case Key.U: ToggleFormat(RunFormat.Underline); return true;
-            case Key.OemCloseBrackets: ChangeSize(SizeStep); return true;
-            case Key.OemOpenBrackets: ChangeSize(-SizeStep); return true;
-            case Key.L: Align("left"); return true;
-            case Key.E: Align("center"); return true;
-            case Key.R: Align("right"); return true;
-            case Key.J: Align("both"); return true;
-            default: return false;
-        }
-    }
+    private readonly Dictionary<Button, string> _styleNames = [];
 
     private void OnBold(object? sender, RoutedEventArgs e) => ToggleFormat(RunFormat.Bold);
     private void OnItalic(object? sender, RoutedEventArgs e) => ToggleFormat(RunFormat.Italic);
@@ -108,48 +86,118 @@ public partial class MainWindow
         return [(index, 0, length, false)];
     }
 
-    /// <summary>Re-draws after a formatting change, keeping the selection the person had.</summary>
+    /// <summary>
+    /// What character formatting applies to, as in Word: the selection, or the word the caret is inside.
+    /// Empty when there is neither, and the change then waits for what is typed next.
+    /// </summary>
+    private List<(int Index, int Start, int End, bool Selected)> CharacterTargets()
+    {
+        var targets = FormatTargets();
+        if (WholeDocument || targets[0].Selected) return targets.Where(t => t.End > t.Start).ToList();
+        var index = targets[0].Index;
+        var box = Boxes().ElementAtOrDefault(index);
+        return box is not null && WordAt(_document!.Paragraphs()[index], box.CaretIndex) is { } word
+            ? [(index, word.Start, word.End, false)]
+            : [];
+    }
+
+    private static (int Start, int End)? WordAt(string text, int caret)
+    {
+        static bool InWord(char c) => char.IsLetterOrDigit(c) || c is '\'' or '’' or '_';
+        if (caret <= 0 || caret >= text.Length || !InWord(text[caret - 1]) || !InWord(text[caret])) return null;
+        var start = caret;
+        while (start > 0 && InWord(text[start - 1])) start--;
+        var end = caret;
+        while (end < text.Length && InWord(text[end])) end++;
+        return (start, end);
+    }
+
+    /// <summary>Formatting chosen with nothing to apply it to, waiting for text typed at this place.</summary>
+    private sealed class PendingFormat(int index, int caret)
+    {
+        public int Index => index;
+        public int Caret => caret;
+        public Dictionary<RunFormat, bool> Toggles { get; } = [];
+        public Dictionary<string, Action<int, int, int>> Changes { get; } = [];
+        public int SizeDelta { get; set; }
+    }
+
+    private PendingFormat? _pending;
+
+    private PendingFormat NextTyped()
+    {
+        var index = Clamped(_current);
+        var box = Boxes().ElementAtOrDefault(index);
+        var caret = box?.CaretIndex ?? 0;
+        if (_pending is null || _pending.Index != index || _pending.Caret != caret) _pending = new PendingFormat(index, caret);
+        // Back to the text, ready to type.
+        box?.Focus();
+        return _pending;
+    }
+
+    private void TypeFormatted(TextBox box, string text, PendingFormat next)
+    {
+        var index = next.Index;
+        var (start, selected) = SelectionOf(box);
+        _document!.ReplaceText(index, start, selected, text);
+        var end = start + text.Length;
+        foreach (var (kind, on) in next.Toggles) _document.SetFormat(index, start, end, kind, on);
+        foreach (var change in next.Changes.Values) change(index, start, end);
+        if (next.SizeDelta != 0) _document.ChangeFontSize(index, start, end, next.SizeDelta);
+        StructureChanged();
+        ShowParagraphs(index, end);
+    }
+
+    /// <summary>Re-draws after a formatting change, keeping the caret and selection the person had.</summary>
     private void AfterFormatting(List<(int Index, int Start, int End, bool Selected)> targets, string message)
     {
         var all = WholeDocument;
+        var index = Clamped(_current);
+        var caret = Boxes().ElementAtOrDefault(index)?.CaretIndex ?? 0;
         var first = targets[0];
         StructureChanged();
-        ShowParagraphs(first.Index, first.End);
+        ShowParagraphs(index, caret);
         if (all) SelectDocument(true);
         else if (first.Selected) Boxes().ElementAtOrDefault(first.Index)?.Select(first.Start, first.End);
         Status.Text = message;
     }
 
-    private static string Scope(List<(int Index, int Start, int End, bool Selected)> targets) =>
-        targets.Count > 1 ? "the whole document" : targets[0].Selected ? "the selection" : "the paragraph";
+    private string Scope(List<(int Index, int Start, int End, bool Selected)> targets) =>
+        WholeDocument || targets.Count > 1 ? "the whole document" : targets[0].Selected ? "the selection" : "the word";
 
     public void ToggleFormat(RunFormat kind)
     {
         if (_document is null) return;
-        var targets = FormatTargets();
-        var work = targets.Where(t => t.End > t.Start).ToList();
-        if (work.Count == default)
+        var targets = CharacterTargets();
+        if (targets.Count == 0)
         {
-            Status.Text = "There is no text to format here.";
+            var next = NextTyped();
+            // What typing here would give now: the choice already waiting, else the look of the character before the caret.
+            var length = _document.Paragraphs()[next.Index].Length;
+            var from = Math.Max(0, next.Caret - 1);
+            var now = next.Toggles.TryGetValue(kind, out var chosen) ? chosen : length > 0 && _document.IsFormatted(next.Index, from, from + 1, kind);
+            next.Toggles[kind] = !now;
+            Status.Text = $"{kind} {(now ? "off" : "on")} for what you type next.";
             return;
         }
-        var on = !work.All(t => _document.IsFormatted(t.Index, t.Start, t.End, kind));
-        foreach (var t in work) _document.SetFormat(t.Index, t.Start, t.End, kind, on);
+        var on = !targets.All(t => _document.IsFormatted(t.Index, t.Start, t.End, kind));
+        foreach (var t in targets) _document.SetFormat(t.Index, t.Start, t.End, kind, on);
         AfterFormatting(targets, $"{kind} {(on ? "on" : "off")} for {Scope(targets)}.");
     }
 
     public void ChangeSize(int deltaHalfPoints)
     {
         if (_document is null) return;
-        var targets = FormatTargets();
-        var work = targets.Where(t => t.End > t.Start).ToList();
-        if (work.Count == default)
+        var word = deltaHalfPoints > default(int) ? "larger" : "smaller";
+        var targets = CharacterTargets();
+        if (targets.Count == 0)
         {
-            Status.Text = "There is no text to format here.";
+            NextTyped().SizeDelta += deltaHalfPoints;
+            Status.Text = $"Text {word} for what you type next.";
             return;
         }
-        foreach (var t in work) _document.ChangeFontSize(t.Index, t.Start, t.End, deltaHalfPoints);
-        AfterFormatting(targets, $"Text {(deltaHalfPoints > default(int) ? "larger" : "smaller")} for {Scope(targets)}.");
+        foreach (var t in targets) _document.ChangeFontSize(t.Index, t.Start, t.End, deltaHalfPoints);
+        AfterFormatting(targets, $"Text {word} for {Scope(targets)}.");
     }
 
     public void Align(string align)
@@ -195,37 +243,34 @@ public partial class MainWindow
         AfterFormatting(targets, $"{name} style for {(targets.Count > 1 ? "the whole document" : "the paragraph")}.");
     }
 
-    /// <summary>Sets the font of the selection, paragraph or whole document. A null name goes back to the font the paragraph's style gives.</summary>
-    public void ApplyFont(string? name)
-    {
-        if (_document is null) return;
-        var targets = FormatTargets();
-        var work = targets.Where(t => t.End > t.Start).ToList();
-        if (work.Count == default)
-        {
-            Status.Text = "There is no text to format here.";
-            SyncBar(_current);
-            return;
-        }
-        foreach (var t in work) _document.SetFont(t.Index, t.Start, t.End, name);
-        AfterFormatting(targets, name is null ? $"Default font for {Scope(targets)}." : $"{name} for {Scope(targets)}.");
-    }
+    /// <summary>Sets the font of the selection, word or whole document. A null name goes back to the font the paragraph's style gives.</summary>
+    public void ApplyFont(string? name) =>
+        FormatCharacters("font", (index, start, end) => _document!.SetFont(index, start, end, name), name ?? "Default font");
 
-    /// <summary>Sets the text colour of the selection, paragraph or whole document: six hex digits, or "auto".</summary>
-    public void ApplyColour(string colour)
+    /// <summary>Sets the text colour of the selection, word or whole document: six hex digits, or "auto".</summary>
+    public void ApplyColour(string colour) =>
+        FormatCharacters("colour", (index, start, end) => _document!.SetColour(index, start, end, colour),
+            $"{Colours.FirstOrDefault(c => c.Hex == colour).Name ?? colour} text");
+
+    private void FormatCharacters(string kind, Action<int, int, int> apply, string done)
     {
         if (_document is null) return;
-        var targets = FormatTargets();
-        var work = targets.Where(t => t.End > t.Start).ToList();
-        if (work.Count == default)
+        var targets = CharacterTargets();
+        if (targets.Count > 0)
+        {
+            foreach (var t in targets) apply(t.Index, t.Start, t.End);
+            AfterFormatting(targets, $"{done} for {Scope(targets)}.");
+        }
+        else if (WholeDocument)
         {
             Status.Text = "There is no text to format here.";
             SyncBar(_current);
-            return;
         }
-        foreach (var t in work) _document.SetColour(t.Index, t.Start, t.End, colour);
-        var name = Colours.FirstOrDefault(c => c.Hex == colour).Name ?? colour;
-        AfterFormatting(targets, $"{name} text for {Scope(targets)}.");
+        else
+        {
+            NextTyped().Changes[kind] = apply;
+            Status.Text = $"{done} for what you type next.";
+        }
     }
 
     private void OnHighlightChanged(object? sender, SelectionChangedEventArgs e) =>
@@ -234,16 +279,13 @@ public partial class MainWindow
     private void OnCharacterStyleChanged(object? sender, SelectionChangedEventArgs e) =>
         ApplyFrom(CharacterStyleBox, (t, value) => _document!.SetCharacterStyle(t.Index, t.Start, t.End, value), "Text style changed");
 
-    /// <summary>Applies a drop-down choice to the selected text, then clears the drop-down so the same choice can be made again.</summary>
+    /// <summary>Applies a drop-down choice, then clears the drop-down so the same choice can be made again.</summary>
     private void ApplyFrom(ComboBox box, Action<(int Index, int Start, int End), string?> apply, string done)
     {
         if (_syncingBar || _document is null || box.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
-        var targets = FormatTargets();
-        var work = targets.Where(t => t.End > t.Start).ToList();
-        foreach (var t in work) apply((t.Index, t.Start, t.End), tag.Length == 0 ? null : tag);
+        var value = tag.Length == 0 ? null : tag;
         box.SelectedIndex = -1;
-        if (work.Count == 0) Status.Text = "There is no text to format here.";
-        else AfterFormatting(targets, $"{done} for {Scope(targets)}.");
+        FormatCharacters(done, (index, start, end) => apply((index, start, end), value), done);
     }
 
     private static IReadOnlyList<string> FindInstalledFonts()
@@ -293,8 +335,10 @@ public partial class MainWindow
         button.Classes.Add("ribbon");
         button.Classes.Add("style");
         button.Click += (_, _) => ApplyStyle(id);
-        ToolTip.SetTip(button, name);
+        var level = name == "Normal" ? "0" : name.StartsWith(HeadingPrefix + " ", StringComparison.Ordinal) ? name[(HeadingPrefix.Length + 1)..] : null;
+        ToolTip.SetTip(button, level is ['0'] or [>= '1' and <= '6'] ? $"{name} (Ctrl+Alt+{level})" : name);
         AutomationProperties.SetName(button, $"{name} style");
+        _styleNames[button] = name;
         return button;
     }
 
@@ -305,7 +349,7 @@ public partial class MainWindow
         {
             var current = string.Equals(button.Tag as string, id, StringComparison.OrdinalIgnoreCase);
             button.Classes.Set("current", current);
-            AutomationProperties.SetName(button, $"{ToolTip.GetTip(button)} style{(current ? ", current" : string.Empty)}");
+            AutomationProperties.SetName(button, $"{_styleNames.GetValueOrDefault(button)} style{(current ? ", current" : string.Empty)}");
         }
     }
 
@@ -317,6 +361,7 @@ public partial class MainWindow
         try
         {
             StyleGallery.Children.Clear();
+            _styleNames.Clear();
             foreach (var style in _document.AvailableStyles()) StyleGallery.Children.Add(StyleButton(style.Id, style.Name));
             HighlightBox.Items.Clear();
             foreach (var (label, value) in new[] { ("No highlight", ""), ("Yellow", "yellow"), ("Green", "green"), ("Cyan", "cyan"), ("Magenta", "magenta"), ("Red", "red"), ("Grey", "lightGray") })
@@ -371,6 +416,7 @@ public partial class MainWindow
             if (item.Font is { } font) box.FontFamily = font;
             if (item.TextBrush is { } brush) box.Foreground = brush;
         }
+        foreach (var box in Boxes()) box.ContextFlyout = DocumentMenu(box);
     }
 
     // ---- Lists ----
@@ -379,25 +425,6 @@ public partial class MainWindow
     private void OnNumbers(object? sender, RoutedEventArgs e) => ToggleList(ListKind.Number);
     private void OnListIn(object? sender, RoutedEventArgs e) => MoveInList(1);
     private void OnListOut(object? sender, RoutedEventArgs e) => MoveInList(-1);
-
-    /// <summary>Runs a list shortcut (F12 numbered, Shift+F12 bulleted, Alt+Shift+Right and Left move in and out). Returns true when the key was one.</summary>
-    private bool ListKey(KeyEventArgs e)
-    {
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (e.Key == Key.F12 && !ctrl && !alt)
-        {
-            ToggleList(shift ? ListKind.Bullet : ListKind.Number);
-            return true;
-        }
-        if (alt && shift && !ctrl && (e.Key == Key.Right || e.Key == Key.Left))
-        {
-            MoveInList(e.Key == Key.Right ? 1 : -1);
-            return true;
-        }
-        return false;
-    }
 
     /// <summary>Puts the paragraph (or paragraphs) in a list of this kind, or takes it out when it already is in one.</summary>
     public void ToggleList(ListKind kind)
@@ -433,25 +460,25 @@ public partial class MainWindow
         AfterFormatting(targets, delta > default(int) ? "Moved in one level." : "Moved out one level.");
     }
 
-    /// <summary>Enter: splits the paragraph. On an empty list item it ends the list instead. At the end of a heading the new paragraph gets the style that follows it.</summary>
+    /// <summary>
+    /// Enter: splits the paragraph. On an empty list item it moves out a level, or ends the list from the first level.
+    /// At the end of a heading the new paragraph gets the style that follows it.
+    /// </summary>
     private void SplitAtCaret(ParagraphItem item, TextBox box)
     {
-        var document = _document!;
-        var length = box.Text?.Length ?? default;
-        if (length == default && _formats.ElementAtOrDefault(item.Index)?.List is not null)
+        if ((box.Text?.Length ?? 0) == 0 && _formats.ElementAtOrDefault(item.Index)?.List is { } list)
         {
-            document.SetList([item.Index], ListKind.None);
+            if (list.Level > 0) _document!.ChangeListLevel([item.Index], -1);
+            else _document!.SetList([item.Index], ListKind.None);
             StructureChanged();
             ShowParagraphs(item.Index);
-            Status.Text = "List ended.";
+            Status.Text = list.Level > 0 ? "Moved out one level." : "List ended.";
             return;
         }
-        var atEnd = box.CaretIndex >= length;
-        document.SplitParagraph(item.Index, box.CaretIndex);
-        if (atEnd) document.ApplyNextStyle(item.Index + 1);
+        SplitAt(item, box);
         StructureChanged();
         ShowParagraphs(item.Index + 1);
-        Status.Text = "Paragraph split.";
+        Status.Text = "New paragraph.";
     }
 
     // ---- Page layout ----

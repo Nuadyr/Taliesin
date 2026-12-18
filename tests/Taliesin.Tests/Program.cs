@@ -469,6 +469,19 @@ else
     Check(SaveValidator.ValidateAsync(cut).GetAwaiter().GetResult().Outcome == ValidationOutcome.Invalid, "a file with broken XML fails the Python check");
 }
 
+// ---- Page breaks ----
+var breaking = DocxPackage.Load(source);
+breaking.SetPageBreakBefore(1, true);
+Check(breaking.Formats()[1].PageBreakBefore && !breaking.Formats()[0].PageBreakBefore && breaking.IsDirty, "a page break is set on one paragraph");
+breaking.SplitParagraph(1, 0);
+Check(breaking.Formats()[1].PageBreakBefore && !breaking.Formats()[2].PageBreakBefore, "splitting doesn't duplicate a page break");
+var breakingPath = Path.Combine(folder, "page-break.docx");
+breaking.Save(breakingPath);
+var breakingReopened = DocxPackage.Load(breakingPath);
+Check(breakingReopened.Formats()[1].PageBreakBefore, "a page break is saved");
+breakingReopened.SetPageBreakBefore(1, false);
+Check(!breakingReopened.Formats()[1].PageBreakBefore, "a page break can be removed");
+
 // ---- Undo baseline for restored or recovered work ----
 var restored = DocxPackage.Load(bytes);
 restored.MarkDirty();

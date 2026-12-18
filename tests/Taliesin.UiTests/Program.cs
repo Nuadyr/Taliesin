@@ -110,25 +110,24 @@ Check(dialog.IsVisible, "closing with unsaved edits asks first");
 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 Dispatcher.UIThread.RunJobs();
 Check(!dialog.IsVisible && window.IsVisible, "Keep editing leaves the window open");
+window.KeyPressQwerty(PhysicalKey.W, RawInputModifiers.Control);
+Dispatcher.UIThread.RunJobs();
+Check(dialog.IsVisible, "Ctrl+W closes the window, asking first when there are unsaved edits");
+window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+Dispatcher.UIThread.RunJobs();
+Check(!dialog.IsVisible && window.IsVisible, "Keep editing leaves the window open after Ctrl+W");
 
-// Editing: paste, add and delete paragraphs, select all, find and replace.
+// Editing: paste, select all, find and replace.
 boxes = Boxes();
 boxes[default].Focus();
 boxes[default].CaretIndex = default;
 window.PasteText(boxes[default], "Line one\nLine two");
 boxes = Boxes();
 Check(boxes.Count == ExpectedParagraphs + 1 && boxes[1].Text!.StartsWith("Line two"), "paste with a line break adds a paragraph");
-window.AddParagraphAfter(1);
-boxes = Boxes();
-Check(boxes.Count == ExpectedParagraphs + 2 && boxes[2].Text == string.Empty, "a paragraph is added below");
-window.DeleteParagraph(2);
-boxes = Boxes();
-Check(boxes.Count == ExpectedParagraphs + 1, "a paragraph is deleted");
-
 boxes[default].Focus();
-boxes[default].SelectAll();
+boxes[default].CaretIndex = 2;
 Press(PhysicalKey.A);
-Check(boxes.All(b => b.Classes.Contains("docselected")), "Ctrl+A twice selects the whole document");
+Check(boxes.All(b => b.Classes.Contains("docselected")), "Ctrl+A selects the whole document");
 Press(PhysicalKey.Delete, RawInputModifiers.None);
 Check(boxes.Count == 1 && boxes[default].Text == string.Empty, "Delete clears a whole-document selection");
 Press(PhysicalKey.Z);
@@ -184,6 +183,8 @@ window.LoadDocument(sample);
 var plainSize = Boxes()[default].FontSize;
 window.ApplyStyle("Heading1");
 Check(Boxes()[default].FontSize > plainSize && Boxes()[default].FontWeight == FontWeight.Bold && Boxes()[1].FontWeight == FontWeight.Normal, "a heading style is drawn larger and bold");
+Boxes()[default].Focus();
+Boxes()[default].SelectAll();
 window.ApplyFont("DejaVu Serif");
 Check(Boxes()[default].FontFamily.Name == "DejaVu Serif", "a font is drawn");
 window.ApplyColour("C00000");
@@ -199,6 +200,168 @@ Check(window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "1.")
 Save();
 var styledSave = DocxPackage.Load(sample);
 Check(!window.HasEdits && styledSave.Formats()[default].StyleName == "Heading 1" && styledSave.Formats()[1].List?.Text == "1.", "styles and lists are saved with their extra parts");
+
+// Keys and typed input, which follow Word and Google Docs.
+const RawInputModifiers None = RawInputModifiers.None;
+const RawInputModifiers Shift = RawInputModifiers.Shift;
+const RawInputModifiers Ctrl = RawInputModifiers.Control;
+void Caret(int paragraph, int at)
+{
+    var box = Boxes()[paragraph];
+    box.Focus();
+    box.CaretIndex = at;
+    box.Select(at, at);
+    Dispatcher.UIThread.RunJobs();
+}
+bool At(int paragraph, int caret) => Boxes()[paragraph].IsFocused && Boxes()[paragraph].CaretIndex == caret;
+ParagraphItem Item(int paragraph) => (ParagraphItem)Boxes()[paragraph].DataContext!;
+void Type(PhysicalKey key, string text)
+{
+    // A real key press followed by the text it produces.
+    window.KeyPressQwerty(key, None);
+    window.KeyTextInput(text);
+    Dispatcher.UIThread.RunJobs();
+    boxes = Boxes();
+}
+
+window.NewDocument();
+window.PasteText(Boxes()[0], "alpha beta\ngamma");
+Dispatcher.UIThread.RunJobs();
+Caret(0, 10);
+Press(PhysicalKey.Enter, Shift);
+Check(boxes.Count == 2 && boxes[0].Text == "alpha beta\n", "Shift+Enter breaks the line, not the paragraph");
+Press(PhysicalKey.Backspace, None);
+Press(PhysicalKey.Tab, None);
+Check(boxes[0].Text == "alpha beta\t" && boxes[0].IsFocused, "Tab types a tab");
+Press(PhysicalKey.Backspace, None);
+
+Caret(0, 5);
+Press(PhysicalKey.Enter);
+Check(boxes.Count == 3 && Item(1).HasPageBreak && !Item(2).HasPageBreak, "Ctrl+Enter starts a new page");
+Caret(1, 0);
+Press(PhysicalKey.Backspace, None);
+Check(boxes.Count == 3 && !Item(1).HasPageBreak, "Backspace removes a page break first");
+Press(PhysicalKey.Backspace, None);
+Check(boxes.Count == 2 && boxes[0].Text == "alpha beta", "Backspace again joins the paragraphs");
+
+Caret(0, 0);
+Press(PhysicalKey.ArrowDown, None);
+Check(Boxes()[1].IsFocused, "Down moves into the next paragraph");
+Press(PhysicalKey.ArrowUp, None);
+Check(Boxes()[0].IsFocused, "Up moves back");
+Caret(0, "alpha beta".Length);
+Press(PhysicalKey.ArrowRight, None);
+Check(At(1, 0), "Right at the end moves to the next paragraph");
+Press(PhysicalKey.ArrowLeft, None);
+Check(At(0, "alpha beta".Length), "Left at the start moves to the previous paragraph");
+Press(PhysicalKey.End);
+Check(At(1, "gamma".Length), "Ctrl+End goes to the end of the document");
+Press(PhysicalKey.Home);
+Check(At(0, 0), "Ctrl+Home goes to the start of the document");
+
+Caret(1, 0);
+Press(PhysicalKey.Digit1, Ctrl | RawInputModifiers.Alt);
+Check(Boxes()[1].FontWeight == FontWeight.Bold, "Ctrl+Alt+1 applies Heading 1");
+Press(PhysicalKey.Digit0, Ctrl | RawInputModifiers.Alt);
+Check(Boxes()[1].FontWeight == FontWeight.Normal, "Ctrl+Alt+0 goes back to Normal");
+Press(PhysicalKey.Digit8, Ctrl | Shift);
+Check(Item(1).Marker == "•", "Ctrl+Shift+8 makes a bulleted list");
+var indent = Item(1).Indent.Left;
+Caret(1, 0);
+Press(PhysicalKey.Tab, None);
+Check(Item(1).Indent.Left > indent && Item(1).Text == "gamma", "Tab at the start of a list item moves it in");
+Press(PhysicalKey.Tab, Shift);
+Check(Item(1).Indent.Left == indent, "Shift+Tab moves it out");
+Press(PhysicalKey.Digit7, Ctrl | Shift);
+Check(Item(1).Marker == "1.", "Ctrl+Shift+7 makes a numbered list");
+Caret(1, 0);
+Press(PhysicalKey.Backspace, None);
+Check(boxes.Count == 2 && !Item(1).HasMarker, "Backspace at the start of a list item takes it out of the list");
+
+Caret(1, 2);
+Press(PhysicalKey.B);
+Check(Item(1).Spans.All(span => span.Bold) && At(1, 2), "Ctrl+B with the caret in a word bolds the word and leaves the caret");
+Caret(1, "gamma".Length);
+Press(PhysicalKey.B);
+Type(PhysicalKey.X, "x");
+Check(boxes[1].Text == "gammax" && !Item(1).Spans[^1].Bold, "Ctrl+B with nothing selected applies to what is typed next");
+
+Caret(0, "alpha".Length);
+boxes[0].Select(0, "alpha".Length);
+Press(PhysicalKey.C);
+Caret(0, "alpha beta".Length);
+Press(PhysicalKey.Insert, Shift);
+Check(boxes[0].Text == "alpha betaalpha", "Shift+Insert pastes");
+
+Caret(0, 0);
+Press(PhysicalKey.F);
+window.FindControl<TextBox>("FindBox")!.Text = "gam";
+Press(PhysicalKey.Enter, None);
+Check(window.FindControl<TextBox>("FindBox")!.IsFocused && boxes[1].SelectionEnd - boxes[1].SelectionStart == 3 && boxes.Count == 2,
+    "Enter in the find box keeps focus there, with the match selected");
+Press(PhysicalKey.Escape, None);
+Check(Boxes()[1].IsFocused && Boxes()[1].SelectionEnd - Boxes()[1].SelectionStart == 3, "Escape closes the find bar and leaves the match selected");
+
+Caret(0, 0);
+Press(PhysicalKey.PageDown, None);
+Check(At(1, 0), "Page Down moves down a screenful");
+Press(PhysicalKey.PageDown, None);
+Check(At(1, Boxes()[1].Text!.Length), "Page Down at the end goes to the end of the document");
+Press(PhysicalKey.PageUp, None);
+Check(At(0, 0), "Page Up moves up a screenful");
+
+Caret(0, 0);
+Press(PhysicalKey.F6, None);
+Check(!Boxes().Any(b => b.IsFocused), "F6 moves from the document to the ribbon");
+Press(PhysicalKey.F6, None);
+Check(Boxes().Any(b => b.IsFocused), "F6 moves back to the document");
+
+boxes[0].Select(0, "alpha".Length);
+Press(PhysicalKey.C);
+Caret(0, 0);
+Press(PhysicalKey.V, Ctrl | Shift);
+Check(boxes[0].Text!.StartsWith("alphaalpha"), "Ctrl+Shift+V pastes");
+
+var menu = (Avalonia.Controls.MenuFlyout)Boxes()[0].ContextFlyout!;
+var menuItems = menu.Items.OfType<MenuItem>().ToList();
+Check(string.Join(",", menuItems.Select(i => i.Header)) == "Undo,Redo,Cut,Copy,Paste,Select all", "right-click offers the usual edit menu");
+menuItems[^1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+Check(Boxes().All(b => b.Classes.Contains("docselected")), "Select all in the menu selects the whole document");
+Press(PhysicalKey.Escape, None);
+Check(!Boxes().Any(b => b.Classes.Contains("docselected")), "Escape drops a whole-document selection");
+
+Caret(0, 0);
+Press(PhysicalKey.A);
+Type(PhysicalKey.N, "N");
+Check(boxes.Count == 1 && boxes[0].Text == "N", "typing replaces a whole-document selection");
+window.LoadDocument(sample);
+Dispatcher.UIThread.RunJobs();
+
+// Version history, with the usual keys for a list.
+var history = window.FindControl<HistoryPanel>("HistoryPanel")!;
+Boxes()[0].Focus();
+Press(PhysicalKey.H, Ctrl | RawInputModifiers.Alt | Shift);
+Dispatcher.UIThread.RunJobs();
+Check(history.IsVisible, "Ctrl+Alt+Shift+H opens version history");
+var versionList = history.FindControl<ListBox>("Versions")!;
+versionList.SelectedIndex = 0;
+Dispatcher.UIThread.RunJobs();
+((ListBoxItem)versionList.SelectedItem!).Focus();
+window.KeyPressQwerty(PhysicalKey.F2, None);
+Dispatcher.UIThread.RunJobs();
+var versionName = history.FindControl<TextBox>("NameBox")!;
+Check(versionName.IsFocused, "F2 on a version moves to its name");
+versionName.Text = "Named with the keyboard";
+window.KeyPressQwerty(PhysicalKey.Enter, None);
+Dispatcher.UIThread.RunJobs();
+Check(versions.List(sample).Any(v => v.Label == "Named with the keyboard"), "Enter keeps the new name");
+((ListBoxItem)versionList.SelectedItem!).Focus();
+window.KeyPressQwerty(PhysicalKey.Delete, None);
+Dispatcher.UIThread.RunJobs();
+Check(history.FindControl<Button>("DeleteButton")!.Content as string == "Press again to delete", "Delete on a version asks for confirmation");
+window.KeyPressQwerty(PhysicalKey.Escape, None);
+Dispatcher.UIThread.RunJobs();
+Check(!history.IsVisible, "Escape closes version history");
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 {
@@ -277,7 +440,7 @@ window.Close(); Shot("discard");
 Press(PhysicalKey.Escape, RawInputModifiers.None);
 window.LoadDocument(sample);
 Boxes()[0].Focus();
-Press(PhysicalKey.H, RawInputModifiers.Control | RawInputModifiers.Shift); Shot("history");
+Press(PhysicalKey.H, RawInputModifiers.Control | RawInputModifiers.Alt | RawInputModifiers.Shift); Shot("history");
 
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
 

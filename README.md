@@ -6,49 +6,67 @@ A simple, fast word processor for the Linux desktop. Taliesin writes and reads W
 
 - **Start a new document:** press Ctrl+N, or choose New. You get an empty page ready to type on. Taliesin picks A4 or Letter to suit your country.
 - **Open a document:** press Ctrl+O and choose a `.docx` file. Documents from Word or LibreOffice are edited just like ones you made in Taliesin.
-- **Save:** press Ctrl+S. A new document asks for a name the first time. Ctrl+Shift+S saves a copy under another name.
+- **Save:** press Ctrl+S. A new document asks for a name the first time. Ctrl+Shift+S or F12 saves a copy under another name.
+- **Close:** press Ctrl+W or Ctrl+Q. If there are unsaved changes, Taliesin asks first.
+
+The shortcuts are the ones Microsoft Word uses. Where Word has none for something, such as the numbered list or version history, Taliesin uses Google Docs'. Hover over a button to see its shortcut.
 
 Anything Taliesin can't edit yet, such as pictures, tables and headers, is left exactly as it was when you save.
 
 ## Writing
 
-- Type in any paragraph. Enter starts a new one. Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour.
-- Ctrl+Enter adds a paragraph below. Ctrl+Shift+Delete removes the current one.
-- Cut, copy and paste work as usual. Pasting text with line breaks makes new paragraphs.
-- Press Ctrl+A twice to select the whole document. Then you can copy, cut, replace or clear all of it.
+- Type in any paragraph. Enter starts a new one. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
+- Ctrl+Enter starts a new page. It shows as a line marked "Page break". Backspace at the start of that paragraph takes the break away again.
+- Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour. At the start of a list item, Backspace takes it out of the list first.
+- Cut, copy and paste are Ctrl+X, Ctrl+C and Ctrl+V, or Shift+Delete, Ctrl+Insert and Shift+Insert. Pasting text with line breaks makes new paragraphs, however you paste. Right-click for the edit menu.
+- Ctrl+A selects the whole document. Then you can copy, cut, type over or clear all of it. Esc or any arrow key lets go.
 - Undo is Ctrl+Z. Redo is Ctrl+Y or Ctrl+Shift+Z.
+
+## Moving around
+
+| What | How |
+| --- | --- |
+| Next or previous paragraph | The arrow keys carry on into it from the end or start of a paragraph |
+| Start or end of the paragraph | Ctrl+Up and Ctrl+Down, or Home and End for a line |
+| Start or end of the document | Ctrl+Home and Ctrl+End |
+| A screenful up or down | Page Up and Page Down |
+| Word by word | Ctrl+Left and Ctrl+Right |
+| Between the document and the ribbon | F6, since Tab types a tab in the document |
 
 ## Formatting
 
 | What | How |
 | --- | --- |
 | Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
-| Smaller or larger text | Ctrl+[ and Ctrl+] |
+| Smaller or larger text | Ctrl+Shift+< and Ctrl+Shift+>, or Ctrl+[ and Ctrl+] |
 | Align left, centre, right, justify | Ctrl+L, Ctrl+E, Ctrl+R, Ctrl+J |
-| Paragraph style | The Style box, or Ctrl+0 for Normal and Ctrl+1 to Ctrl+6 for headings |
-| Bulleted or numbered list | The list buttons, or Shift+F12 and F12 |
-| Move a list item in or out | The arrow buttons, or Alt+Shift+Right and Alt+Shift+Left |
+| Paragraph style | The Style box, or Ctrl+Shift+N for Normal and Ctrl+Alt+1 to Ctrl+Alt+6 for headings |
+| Bulleted list | The list button, or Ctrl+Shift+L or Ctrl+Shift+8 |
+| Numbered list | The list button, or Ctrl+Shift+7 |
+| Move a list item in or out | Tab and Shift+Tab, the arrow buttons, or Alt+Shift+Right and Alt+Shift+Left |
 | Font and colour | The Font and Colour boxes |
 
-Formatting applies to the selected text. With nothing selected it applies to the whole paragraph, and with everything selected it applies to the whole document. Pressing the same shortcut again switches it off.
+Character formatting (bold, italic, underline, size, font, colour and highlight) applies to the selected text. With nothing selected it applies to the word the caret is in. If the caret is between words, it applies to what you type next. With everything selected it applies to the whole document. Pressing the same shortcut again switches it off. Alignment, style and lists apply to the whole paragraph.
 
-In a list, Enter adds an item, and Enter on an empty item ends the list. Press Enter at the end of a heading and the next paragraph is Normal.
+In a list, Enter adds an item. Enter on an empty item moves out a level, or ends the list from the first level. Press Enter at the end of a heading and the next paragraph is Normal.
 
 The **Page layout** tab sets paper size (Letter, A4, Legal), orientation and margins.
 
 ## Find and replace
 
-Ctrl+F finds and Ctrl+H finds and replaces. Press Enter or F3 for the next match, Shift+F3 for the previous one, and Esc to close.
+Ctrl+F finds and Ctrl+H finds and replaces. Press Enter, F3 or Ctrl+G for the next match, and Shift+Enter, Shift+F3 or Ctrl+Shift+G for the previous one. Focus stays in the find box while you step through, so you can keep pressing Enter. Esc closes the bar and leaves the match selected.
 
 ## Version history
 
 Every time you save, Taliesin keeps a copy. The file as you first opened it is kept too.
 
-Press Ctrl+Shift+H, or choose History, to see them. Pick a version to see what has changed since then, with additions in green and removals in red, or to read its text on its own. From there you can:
+Press Ctrl+Alt+Shift+H, or choose History, to see them. Pick a version to see what has changed since then, with additions in green and removals in red, or to read its text on its own. From there you can:
 
 - **Restore** a version. Your current unsaved text is kept as a version first, and the file only changes when you save.
 - **Name** a version, for example "Sent to client", or choose "Save as named version" to save and name in one step.
 - **Delete** a version you don't need.
+
+In the list of versions, F2 renames the selected one (Enter keeps the new name), and Delete removes it after asking you to press again.
 
 Up to 200 automatic versions are kept for each document. Named versions are never removed automatically.
 
@@ -67,5 +85,6 @@ The check uses Python 3. If Python isn't installed, saving still works and the s
 ## What isn't supported yet
 
 - Tables, pictures, headers, footers and page numbers can't be edited. They are kept in the file but not shown.
-- The page is shown as one continuous sheet without page breaks.
-- A paragraph holding a picture or a section break can't be deleted or joined to another.
+- The page is shown as one continuous sheet. A page break you add with Ctrl+Enter is marked with a line. Page breaks made in other programs are kept in the file but show as line breaks.
+- Text can be selected only within one paragraph, or all at once with Ctrl+A. Dragging or using Shift with the arrow keys can't select across paragraphs.
+- A paragraph holding a picture or a section break can't be joined to another.

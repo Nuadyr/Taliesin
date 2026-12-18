@@ -38,6 +38,9 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
     /// <summary>The text colour to draw in, or null to keep the theme's own (automatic, or the paragraph mixes colours).</summary>
     public IBrush? TextBrush { get; } = BrushFor(format.Colour);
 
+    /// <summary>True when this paragraph starts a new page.</summary>
+    public bool HasPageBreak => format.PageBreakBefore;
+
     public bool HasMarker => format.List is not null;
 
     public string Marker => format.List?.Text ?? string.Empty;
@@ -54,6 +57,7 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
         get
         {
             var name = format.StyleName == NormalName ? "Paragraph" : format.StyleName;
+            if (format.PageBreakBefore) name = $"After a page break, {name}";
             if (format.List is not { } list) return name;
             var kind = list.Kind == ListKind.Bullet ? "bulleted list item" : $"numbered list item {list.Text.TrimEnd('.', ')')}";
             return list.Level == default ? $"{name}, {kind}" : $"{name}, {kind}, level {list.Level + 1}";

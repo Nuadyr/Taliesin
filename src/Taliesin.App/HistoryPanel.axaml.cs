@@ -31,6 +31,7 @@ public partial class HistoryPanel : UserControl
     private TaskCompletionSource? _closed;
     private bool _busy;
     private bool _confirmDelete;
+    private bool _renaming;
 
     public HistoryPanel() => InitializeComponent();
 
@@ -102,6 +103,7 @@ public partial class HistoryPanel : UserControl
     {
         if (_host is null) return;
         _confirmDelete = false;
+        _renaming = false;
         DeleteButton.Content = "Delete";
         NameBox.Text = Selected?.Label ?? string.Empty;
         ShowSelected();
@@ -303,9 +305,25 @@ public partial class HistoryPanel : UserControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.Key != Key.Escape || _busy) return;
+        if (_busy) return;
+        var onList = e.Source is ListBox or ListBoxItem;
+        switch (e.Key)
+        {
+            case Key.Escape: Close(); break;
+            // The usual list keys: Delete removes the version (pressed twice), F2 renames it, Enter keeps the new name.
+            case Key.Delete when onList: OnDelete(null, e); break;
+            case Key.F2 when onList && Selected is not null:
+                NameBox.Focus();
+                NameBox.SelectAll();
+                _renaming = true;
+                break;
+            case Key.Enter when e.Source == NameBox:
+                if (_renaming) OnRename(null, e);
+                else OnSaveNamed(null, e);
+                break;
+            default: return;
+        }
         e.Handled = true;
-        Close();
     }
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();
