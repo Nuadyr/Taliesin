@@ -4,36 +4,6 @@
         x:Class="Taliesin.App.MainWindow"
         Title="{StaticResource AppName}" Icon="/Assets/taliesin.png" Width="960" Height="720" MinWidth="480" MinHeight="360"
         Background="{DynamicResource Background}" Foreground="{DynamicResource OnSurface}">
-  <Window.Resources>
-    <ControlTheme x:Key="RichBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="PART_BorderElement" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
-            <local:RichPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
-                CaretIndex="{TemplateBinding CaretIndex}" CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}" CaretBrush="{TemplateBinding CaretBrush}"
-                SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
-                SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
-                TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
-                LineHeight="{TemplateBinding LineHeight}" LetterSpacing="{TemplateBinding LetterSpacing}" />
-          </Border>
-        </ControlTemplate>
-      </Setter>
-      <!-- No box round a paragraph: the page shows only the text, caret and selection. -->
-      <Style Selector="^ /template/ Border#PART_BorderElement">
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-      </Style>
-      <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-      </Style>
-      <Style Selector="^:focus /template/ Border#PART_BorderElement">
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-      </Style>
-    </ControlTheme>
-  </Window.Resources>
   <Grid>
   <DockPanel x:Name="Page">
     <Border DockPanel.Dock="Top" Background="{DynamicResource Brand}" Padding="{DynamicResource RibbonPadding}">
@@ -200,27 +170,7 @@
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
       <ScrollViewer x:Name="DocumentScroll">
-        <ItemsControl x:Name="Paragraphs" AutomationProperties.Name="Document paragraphs">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="local:ParagraphItem">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,Auto,*" Margin="0,0,0,8" IsVisible="{Binding HasPageBreak}" IsHitTestVisible="False">
-                  <Border Height="1" VerticalAlignment="Center" Background="{DynamicResource Outline}" />
-                  <TextBlock Grid.Column="1" Text="Page break" Margin="8,0" FontSize="12" Foreground="{DynamicResource OnSurfaceVariant}" />
-                  <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource Outline}" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,*" Margin="{Binding Indent}">
-                  <TextBlock Grid.Column="0" Text="{Binding Marker}" IsVisible="{Binding HasMarker}" Width="{Binding MarkerWidth}"
-                             TextAlignment="Right" Padding="0,0,8,0" Margin="0,5,0,0" FontSize="{Binding Size}"
-                             IsHitTestVisible="False" Foreground="{DynamicResource OnSurface}" />
-                  <TextBox Grid.Column="1" Theme="{StaticResource RichBox}" Text="{Binding Text}" TextWrapping="Wrap" AcceptsReturn="False" FontSize="{Binding Size}"
-                           TextAlignment="{Binding Align}" FontWeight="{Binding Weight}" FontStyle="{Binding Style}"
-                           Margin="0,0,0,8" AutomationProperties.Name="{Binding Label}" />
-                </Grid>
-              </StackPanel>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <local:DocumentEditor x:Name="Editor" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" />
       </ScrollViewer>
     </Border>
   </DockPanel>

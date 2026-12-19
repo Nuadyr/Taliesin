@@ -482,6 +482,15 @@ Check(breakingReopened.Formats()[1].PageBreakBefore, "a page break is saved");
 breakingReopened.SetPageBreakBefore(1, false);
 Check(!breakingReopened.Formats()[1].PageBreakBefore, "a page break can be removed");
 
+// ---- Deleting across paragraphs ----
+var ranged = DocxPackage.CreateBlank(true);
+ranged.InsertText(0, 0, 0, "alpha beta\ngamma delta\nepsilon zeta");
+Check(ranged.DeleteRange(0, 2, 2, 3), "a range across paragraphs can be deleted");
+Check(ranged.Paragraphs().SequenceEqual(["alilon zeta"]), "deleting across paragraphs joins what is left");
+var within = DocxPackage.CreateBlank(true);
+within.InsertText(0, 0, 0, "alpha beta");
+Check(within.DeleteRange(0, 1, 0, 4) && within.Paragraphs()[0] == "aa beta", "deleting within one paragraph works");
+
 // ---- Undo baseline for restored or recovered work ----
 var restored = DocxPackage.Load(bytes);
 restored.MarkDirty();

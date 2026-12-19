@@ -32,8 +32,6 @@ public partial class MainWindow
     private static readonly Lazy<IReadOnlyList<string>> InstalledFonts = new(FindInstalledFonts);
     private bool _updatingPage;
     private bool _syncingBar;
-    private bool _rememberedAll;
-    private (int Index, int Start, int End)? _remembered;
     private IReadOnlyList<ParagraphFormat> _formats = [];
     private readonly Dictionary<Button, string> _styleNames = [];
 
@@ -47,43 +45,24 @@ public partial class MainWindow
     private void OnAlignRight(object? sender, RoutedEventArgs e) => Align("right");
     private void OnAlignJustify(object? sender, RoutedEventArgs e) => Align("both");
 
-    private bool InDocument => FocusManager?.GetFocusedElement() is TextBox { DataContext: ParagraphItem };
-
-    /// <summary>True when the whole document is selected, including when that was so just before focus moved to one of the format bar's drop-downs.</summary>
-    private bool WholeDocument => _allSelected || (_rememberedAll && !InDocument);
-
     /// <summary>
-    /// Notes what is selected in the paragraph that has focus. A drop-down in the format bar takes focus away and a text box
-    /// forgets its selection when that happens, so this is called just before focus can move.
+    /// The ranges to format: each paragraph the selection touches, from where it starts to where it ends, else the whole
+    /// paragraph the caret is in. A selection that ends at the very start of a paragraph leaves that paragraph out.
     /// </summary>
-    private void RememberSelection()
-    {
-        if (FocusManager?.GetFocusedElement() is not TextBox { DataContext: ParagraphItem item } box) return;
-        _rememberedAll = _allSelected;
-        _remembered = (item.Index, Math.Min(box.SelectionStart, box.SelectionEnd), Math.Max(box.SelectionStart, box.SelectionEnd));
-    }
-
-    /// <summary>The ranges to format: every paragraph when the whole document is selected, else the selection, else the current paragraph.</summary>
     private List<(int Index, int Start, int End, bool Selected)> FormatTargets()
     {
-        var texts = _document!.Paragraphs();
-        if (WholeDocument) return texts.Select((text, at) => (at, 0, text.Length, false)).ToList();
-        var index = Clamped(_current);
-        var length = texts[index].Length;
-        var box = Boxes().ElementAtOrDefault(index);
-        if (box is not null && box.SelectionStart != box.SelectionEnd)
+        var start = Editor.Start;
+        var end = Editor.End;
+        if (Editor.HasSelection)
         {
-            var start = Math.Clamp(Math.Min(box.SelectionStart, box.SelectionEnd), default, length);
-            var end = Math.Clamp(Math.Max(box.SelectionStart, box.SelectionEnd), start, length);
-            return [(index, start, end, true)];
+            var last = end.Offset == 0 && end.Paragraph > start.Paragraph ? end.Paragraph - 1 : end.Paragraph;
+            var targets = new List<(int Index, int Start, int End, bool Selected)>();
+            for (var at = start.Paragraph; at <= last; at++)
+                targets.Add((at, at == start.Paragraph ? start.Offset : 0, at == end.Paragraph ? end.Offset : Editor.LengthOf(at), true));
+            return targets;
         }
-        if (!InDocument && _remembered is { } kept && kept.Index == index)
-        {
-            var start = Math.Clamp(kept.Start, default, length);
-            var end = Math.Clamp(kept.End, start, length);
-            if (end > start) return [(index, start, end, true)];
-        }
-        return [(index, 0, length, false)];
+        var index = Clamped(CurrentParagraph);
+        return [(index, 0, Editor.LengthOf(index), false)];
     }
 
     /// <summary>
@@ -93,12 +72,9 @@ public partial class MainWindow
     private List<(int Index, int Start, int End, bool Selected)> CharacterTargets()
     {
         var targets = FormatTargets();
-        if (WholeDocument || targets[0].Selected) return targets.Where(t => t.End > t.Start).ToList();
+        if (targets[0].Selected) return targets.Where(t => t.End > t.Start).ToList();
         var index = targets[0].Index;
-        var box = Boxes().ElementAtOrDefault(index);
-        return box is not null && WordAt(_document!.Paragraphs()[index], box.CaretIndex) is { } word
-            ? [(index, word.Start, word.End, false)]
-            : [];
+        return WordAt(Editor[index].Text, Editor.Caret.Offset) is { } word ? [(index, word.Start, word.End, false)] : [];
     }
 
     private static (int Start, int End)? WordAt(string text, int caret)
@@ -126,44 +102,22 @@ public partial class MainWindow
 
     private PendingFormat NextTyped()
     {
-        var index = Clamped(_current);
-        var box = Boxes().ElementAtOrDefault(index);
-        var caret = box?.CaretIndex ?? 0;
-        if (_pending is null || _pending.Index != index || _pending.Caret != caret) _pending = new PendingFormat(index, caret);
+        var caret = Editor.Caret;
+        if (_pending is null || _pending.Index != caret.Paragraph || _pending.Caret != caret.Offset) _pending = new PendingFormat(caret.Paragraph, caret.Offset);
         // Back to the text, ready to type.
-        box?.Focus();
+        Editor.Focus();
         return _pending;
     }
 
-    private void TypeFormatted(TextBox box, string text, PendingFormat next)
-    {
-        var index = next.Index;
-        var (start, selected) = SelectionOf(box);
-        _document!.ReplaceText(index, start, selected, text);
-        var end = start + text.Length;
-        foreach (var (kind, on) in next.Toggles) _document.SetFormat(index, start, end, kind, on);
-        foreach (var change in next.Changes.Values) change(index, start, end);
-        if (next.SizeDelta != 0) _document.ChangeFontSize(index, start, end, next.SizeDelta);
-        StructureChanged();
-        ShowParagraphs(index, end);
-    }
-
-    /// <summary>Re-draws after a formatting change, keeping the caret and selection the person had.</summary>
+    /// <summary>Re-draws after a formatting change. The caret and selection stay as they were.</summary>
     private void AfterFormatting(List<(int Index, int Start, int End, bool Selected)> targets, string message)
     {
-        var all = WholeDocument;
-        var index = Clamped(_current);
-        var caret = Boxes().ElementAtOrDefault(index)?.CaretIndex ?? 0;
-        var first = targets[0];
         StructureChanged();
-        ShowParagraphs(index, caret);
-        if (all) SelectDocument(true);
-        else if (first.Selected) Boxes().ElementAtOrDefault(first.Index)?.Select(first.Start, first.End);
+        ShowParagraphs();
         Status.Text = message;
     }
 
-    private string Scope(List<(int Index, int Start, int End, bool Selected)> targets) =>
-        WholeDocument || targets.Count > 1 ? "the whole document" : targets[0].Selected ? "the selection" : "the word";
+    private static string Scope(List<(int Index, int Start, int End, bool Selected)> targets) => targets[0].Selected ? "the selection" : "the word";
 
     public void ToggleFormat(RunFormat kind)
     {
@@ -173,7 +127,7 @@ public partial class MainWindow
         {
             var next = NextTyped();
             // What typing here would give now: the choice already waiting, else the look of the character before the caret.
-            var length = _document.Paragraphs()[next.Index].Length;
+            var length = Editor.LengthOf(next.Index);
             var from = Math.Max(0, next.Caret - 1);
             var now = next.Toggles.TryGetValue(kind, out var chosen) ? chosen : length > 0 && _document.IsFormatted(next.Index, from, from + 1, kind);
             next.Toggles[kind] = !now;
@@ -227,7 +181,7 @@ public partial class MainWindow
         if (_document?.AvailableStyles().FirstOrDefault(s => s.Name == name) is { } style) ApplyStyle(style.Id);
     }
 
-    /// <summary>Gives the paragraph (or every paragraph, when the whole document is selected) a style. <paramref name="id"/> is one of the ids the style drop-down holds.</summary>
+    /// <summary>Gives the paragraph (or every paragraph the selection touches) a style. <paramref name="id"/> is one of the ids the style drop-down holds.</summary>
     public void ApplyStyle(string id)
     {
         if (_document is null) return;
@@ -237,13 +191,13 @@ public partial class MainWindow
         {
             if (_document.SetParagraphStyle(t.Index, id)) continue;
             Status.Text = $"This document can't take the {name} style.";
-            SyncBar(_current);
+            SyncBar(CurrentParagraph);
             return;
         }
-        AfterFormatting(targets, $"{name} style for {(targets.Count > 1 ? "the whole document" : "the paragraph")}.");
+        AfterFormatting(targets, $"{name} style for {(targets.Count > 1 ? "the selected paragraphs" : "the paragraph")}.");
     }
 
-    /// <summary>Sets the font of the selection, word or whole document. A null name goes back to the font the paragraph's style gives.</summary>
+    /// <summary>Sets the font of the selection or the word. A null name goes back to the font the paragraph's style gives.</summary>
     public void ApplyFont(string? name) =>
         FormatCharacters("font", (index, start, end) => _document!.SetFont(index, start, end, name), name ?? "Default font");
 
@@ -261,10 +215,10 @@ public partial class MainWindow
             foreach (var t in targets) apply(t.Index, t.Start, t.End);
             AfterFormatting(targets, $"{done} for {Scope(targets)}.");
         }
-        else if (WholeDocument)
+        else if (Editor.HasSelection)
         {
             Status.Text = "There is no text to format here.";
-            SyncBar(_current);
+            SyncBar(CurrentParagraph);
         }
         else
         {
@@ -407,18 +361,6 @@ public partial class MainWindow
     private static ComboBoxItem? Pick(ComboBox box, string? tag) =>
         tag is null ? null : box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals(i.Tag as string, tag, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Gives the drawn paragraphs the font and colour their text has. Paragraphs with neither keep the editor's own look.</summary>
-    private void ApplyLooks()
-    {
-        foreach (var box in Boxes())
-        {
-            if (box.DataContext is not ParagraphItem item) continue;
-            if (item.Font is { } font) box.FontFamily = font;
-            if (item.TextBrush is { } brush) box.Foreground = brush;
-        }
-        foreach (var box in Boxes()) box.ContextFlyout = DocumentMenu(box);
-    }
-
     // ---- Lists ----
 
     private void OnBullets(object? sender, RoutedEventArgs e) => ToggleList(ListKind.Bullet);
@@ -458,27 +400,6 @@ public partial class MainWindow
             return;
         }
         AfterFormatting(targets, delta > default(int) ? "Moved in one level." : "Moved out one level.");
-    }
-
-    /// <summary>
-    /// Enter: splits the paragraph. On an empty list item it moves out a level, or ends the list from the first level.
-    /// At the end of a heading the new paragraph gets the style that follows it.
-    /// </summary>
-    private void SplitAtCaret(ParagraphItem item, TextBox box)
-    {
-        if ((box.Text?.Length ?? 0) == 0 && _formats.ElementAtOrDefault(item.Index)?.List is { } list)
-        {
-            if (list.Level > 0) _document!.ChangeListLevel([item.Index], -1);
-            else _document!.SetList([item.Index], ListKind.None);
-            StructureChanged();
-            ShowParagraphs(item.Index);
-            Status.Text = list.Level > 0 ? "Moved out one level." : "List ended.";
-            return;
-        }
-        SplitAt(item, box);
-        StructureChanged();
-        ShowParagraphs(item.Index + 1);
-        Status.Text = "New paragraph.";
     }
 
     // ---- Page layout ----

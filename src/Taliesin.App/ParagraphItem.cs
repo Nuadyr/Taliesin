@@ -4,8 +4,8 @@ using Taliesin.Core;
 
 namespace Taliesin.App;
 
-/// <summary>One editable paragraph; typing writes straight through to the document.</summary>
-public sealed class ParagraphItem(DocxPackage document, int index, string text, Action<int> edited, ParagraphFormat format)
+/// <summary>One paragraph as the editor draws it: its text, its look as a whole, and how each stretch of it is formatted.</summary>
+public sealed class ParagraphItem(int index, string text, ParagraphFormat format, IReadOnlyList<TextSpan>? spans = null)
 {
     private const double DefaultSize = 16;
     private const double DipsPerHalfPoint = 2.0 / 3.0;
@@ -15,8 +15,8 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
 
     public int Index => index;
 
-    /// <summary>How each stretch of the text is drawn; kept current as the text is typed.</summary>
-    public IReadOnlyList<TextSpan> Spans { get; private set; } = format.Spans ?? [];
+    /// <summary>How each stretch of the text is drawn.</summary>
+    public IReadOnlyList<TextSpan> Spans { get; } = spans ?? format.Spans ?? [];
 
     public TextAlignment Align { get; } = format.Align switch
     {
@@ -64,20 +64,10 @@ public sealed class ParagraphItem(DocxPackage document, int index, string text, 
         }
     }
 
-    private string _text = text;
+    public string Text { get; } = text;
 
-    public string Text
-    {
-        get => _text;
-        set
-        {
-            if (_text == value) return;
-            _text = value;
-            document.EditParagraphText(index, value);
-            Spans = document.Spans(index);
-            edited(index);
-        }
-    }
+    /// <summary>The same paragraph with new text, after an edit that left its paragraph formatting alone.</summary>
+    public ParagraphItem WithText(string newText, IReadOnlyList<TextSpan> newSpans) => new(index, newText, format, newSpans);
 
     private static IBrush? BrushFor(string? colour) =>
         colour is { Length: > 0 } && colour != DocxPackage.AutomaticColour && Color.TryParse($"#{colour}", out var parsed) ? new SolidColorBrush(parsed) : null;

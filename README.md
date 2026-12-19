@@ -15,22 +15,23 @@ Anything Taliesin can't edit yet, such as pictures, tables and headers, is left 
 
 ## Writing
 
-- Type in any paragraph. Enter starts a new one. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
+- The page is one continuous surface, so you can select, copy, delete and type over text that runs across paragraphs. Enter starts a new paragraph. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
 - Ctrl+Enter starts a new page. It shows as a line marked "Page break". Backspace at the start of that paragraph takes the break away again.
 - Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour. At the start of a list item, Backspace takes it out of the list first.
 - Cut, copy and paste are Ctrl+X, Ctrl+C and Ctrl+V, or Shift+Delete, Ctrl+Insert and Shift+Insert. Pasting text with line breaks makes new paragraphs, however you paste. Right-click for the edit menu.
-- Ctrl+A selects the whole document. Then you can copy, cut, type over or clear all of it. Esc or any arrow key lets go.
+- Select with the mouse by dragging, double-clicking a word or triple-clicking a paragraph, and Shift+click stretches the selection. From the keyboard, hold Shift with any of the movement keys below. Ctrl+A selects everything. Esc or an arrow key lets go.
 - Undo is Ctrl+Z. Redo is Ctrl+Y or Ctrl+Shift+Z.
 
 ## Moving around
 
 | What | How |
 | --- | --- |
-| Next or previous paragraph | The arrow keys carry on into it from the end or start of a paragraph |
-| Start or end of the paragraph | Ctrl+Up and Ctrl+Down, or Home and End for a line |
+| Character, line | Left, Right, Up and Down. They carry on into the next or previous paragraph |
+| Start or end of the line | Home and End |
+| Start of the paragraph, start of the next | Ctrl+Up and Ctrl+Down |
 | Start or end of the document | Ctrl+Home and Ctrl+End |
 | A screenful up or down | Page Up and Page Down |
-| Word by word | Ctrl+Left and Ctrl+Right |
+| Word by word | Ctrl+Left and Ctrl+Right (Ctrl+Backspace and Ctrl+Delete delete a word) |
 | Between the document and the ribbon | F6, since Tab types a tab in the document |
 
 ## Formatting
@@ -46,7 +47,7 @@ Anything Taliesin can't edit yet, such as pictures, tables and headers, is left 
 | Move a list item in or out | Tab and Shift+Tab, the arrow buttons, or Alt+Shift+Right and Alt+Shift+Left |
 | Font and colour | The Font and Colour boxes |
 
-Character formatting (bold, italic, underline, size, font, colour and highlight) applies to the selected text. With nothing selected it applies to the word the caret is in. If the caret is between words, it applies to what you type next. With everything selected it applies to the whole document. Pressing the same shortcut again switches it off. Alignment, style and lists apply to the whole paragraph.
+Character formatting (bold, italic, underline, size, font, colour and highlight) applies to the selected text. With nothing selected it applies to the word the caret is in. If the caret is between words, it applies to what you type next. Pressing the same shortcut again switches it off. A selection that runs across paragraphs is formatted in each of them. Alignment, style and lists apply to the whole of every paragraph the selection touches.
 
 In a list, Enter adds an item. Enter on an empty item moves out a level, or ends the list from the first level. Press Enter at the end of a heading and the next paragraph is Normal.
 
@@ -86,5 +87,6 @@ The check uses Python 3. If Python isn't installed, saving still works and the s
 
 - Tables, pictures, headers, footers and page numbers can't be edited. They are kept in the file but not shown.
 - The page is shown as one continuous sheet. A page break you add with Ctrl+Enter is marked with a line. Page breaks made in other programs are kept in the file but show as line breaks.
-- Text can be selected only within one paragraph, or all at once with Ctrl+A. Dragging or using Shift with the arrow keys can't select across paragraphs.
+- Typing with an input method (for Chinese, Japanese or Korean, say) hasn't been tested. Composed text may show in the input method's own window instead of on the page.
+- Selected text can't be dragged to move it. Cut and paste it instead.
 - A paragraph holding a picture or a section break can't be joined to another.

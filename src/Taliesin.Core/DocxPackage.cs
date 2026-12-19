@@ -69,6 +69,9 @@ public sealed partial class DocxPackage
 
     public IReadOnlyList<string> Paragraphs() => ParagraphElements().Select(Text).ToList();
 
+    /// <summary>One paragraph's text.</summary>
+    public string ParagraphText(int index) => Text(ParagraphElements()[index]);
+
     /// <summary>Replaces a paragraph's text. Paragraph properties and the first text run's formatting are kept.</summary>
     public void SetParagraphText(int index, string text)
     {
@@ -210,6 +213,37 @@ public sealed partial class DocxPackage
         {
             if (DeleteParagraph(i)) continue;
             if (Text(ParagraphElements()[i]).Length > default(int)) SetParagraphText(i, string.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Deletes the text between two places, which may be in different paragraphs: the paragraphs between go, and what is left
+    /// of the last one joins the first, which keeps its paragraph formatting. Returns false, changing nothing,
+    /// when that isn't safe (a picture, table or section end is in the way).
+    /// </summary>
+    public bool DeleteRange(int firstParagraph, int firstOffset, int lastParagraph, int lastOffset)
+    {
+        if (firstParagraph == lastParagraph)
+        {
+            ReplaceText(firstParagraph, firstOffset, lastOffset - firstOffset, string.Empty);
+            return true;
+        }
+        var snapshot = Snapshot();
+        var wasDirty = IsDirty;
+        var done = false;
+        try
+        {
+            for (var i = lastParagraph - 1; i > firstParagraph; i--)
+                if (!DeleteParagraph(i)) return false;
+            var next = firstParagraph + 1;
+            ReplaceText(next, default, lastOffset, string.Empty);
+            ReplaceText(firstParagraph, firstOffset, Text(ParagraphElements()[firstParagraph]).Length - firstOffset, string.Empty);
+            done = MergeWithPrevious(next) is not null;
+            return done;
+        }
+        finally
+        {
+            if (!done) Restore(snapshot, wasDirty);
         }
     }
 

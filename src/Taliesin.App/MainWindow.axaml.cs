@@ -21,8 +21,7 @@ public partial class MainWindow : Window
     private bool _closeConfirmed;
     private EditHistory? _history;
     private int _lastTyped = NoParagraph;
-    private int _current;
-    private bool _allSelected;
+    private int _syncedParagraph = -1;
     private readonly VersionStore _versions;
     private readonly RecoveryStore _recovery;
     private readonly bool _offerRecovery;
@@ -49,33 +48,21 @@ public partial class MainWindow : Window
         _autosave.Start();
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
-        AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
-        AddHandler(GotFocusEvent, new EventHandler<RoutedEventArgs>(OnAnyGotFocus), RoutingStrategies.Bubble);
-        // Every way of pasting (Ctrl+V, Shift+Insert, the menu) comes through here, so line breaks always become paragraphs.
-        AddHandler(TextBox.PastingFromClipboardEvent, OnPasting);
-        Paragraphs.AddHandler(KeyDownEvent, OnCaretAtEdge, RoutingStrategies.Bubble);
+        Editor.SelectionChanged += OnEditorSelectionChanged;
+        Editor.ContextFlyout = BuildDocumentMenu();
     }
 
-    private void OnAnyGotFocus(object? sender, RoutedEventArgs e)
+    /// <summary>Follows the caret: the format bar shows the look of the paragraph it is in, and formatting waiting for typed text is dropped if the caret moved.</summary>
+    private void OnEditorSelectionChanged(object? sender, EventArgs e)
     {
-        if (e.Source is not TextBox { DataContext: ParagraphItem item }) return;
-        _current = item.Index;
-        SyncBar(item.Index);
+        var caret = Editor.Caret;
+        if (_pending is { } next && (Editor.HasSelection || next.Index != caret.Paragraph || next.Caret != caret.Offset)) _pending = null;
+        if (caret.Paragraph == _syncedParagraph) return;
+        _syncedParagraph = caret.Paragraph;
+        SyncBar(caret.Paragraph);
     }
 
-    private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (HistoryPanel.IsVisible) return;
-        var source = e.Source as Visual;
-        // A right-click, or a choice from its menu, acts on the selection, so it must leave it alone.
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || source?.FindAncestorOfType<MenuItem>(includeSelf: true) is not null) return;
-        RememberSelection();
-        if (_allSelected) SelectDocument(false);
-        // Clicking in the text gives up formatting that was waiting for the next words typed.
-        if (source?.FindAncestorOfType<TextBox>(includeSelf: true) is { DataContext: ParagraphItem }) _pending = null;
-    }
-
-    private List<TextBox> Boxes() => Paragraphs.GetVisualDescendants().OfType<TextBox>().ToList();
+    private int CurrentParagraph => Editor.Caret.Paragraph;
 
     public void LoadDocument(string path)
     {
@@ -93,7 +80,7 @@ public partial class MainWindow : Window
     {
         var letter = DocxPackage.UsesLetterPaper(RegionInfo.CurrentRegion.TwoLetterISORegionName);
         Attach(DocxPackage.CreateBlank(letter), null, unsaved: false, "New document. Start typing; Save asks for a name.");
-        Boxes().FirstOrDefault()?.Focus();
+        Editor.Focus();
     }
 
     /// <summary>Makes a package the open document. <paramref name="unsaved"/> is for one that doesn't match any file on disk (recovered or restored work).</summary>
@@ -106,7 +93,7 @@ public partial class MainWindow : Window
         _history = new EditHistory(document, startsSaved: !unsaved);
         _path = path;
         _lastTyped = NoParagraph;
-        _current = default;
+        Editor.SetItems([]);
         BuildFormatBar();
         ShowParagraphs();
         FormatBar.IsEnabled = true;
@@ -118,32 +105,23 @@ public partial class MainWindow : Window
         Status.Text = status;
     }
 
-    private void ShowParagraphs(int? focusIndex = null, int caret = default, bool focus = true)
+    /// <summary>
+    /// Draws the document again. The caret goes to the offset in the paragraph given, or stays where it was;
+    /// a selection that is still there is kept.
+    /// </summary>
+    private void ShowParagraphs(int? caretParagraph = null, int caretOffset = default, bool focus = true)
     {
         if (_document is null) return;
         var document = _document;
-        _allSelected = false;
-        _rememberedAll = false;
-        _remembered = null;
         _pending = null;
         RefreshPage();
         var formats = document.Formats();
         _formats = formats;
-        Paragraphs.ItemsSource = document.Paragraphs().Select((text, index) => new ParagraphItem(document, index, text, OnTextEdited, formats[index])).ToList();
-        Paragraphs.UpdateLayout();
-        ApplyLooks();
-        if (focusIndex is not { } target)
-        {
-            SyncBar(_current);
-            return;
-        }
-        var box = Boxes().ElementAtOrDefault(target);
-        if (box is null) return;
-        _current = target;
-        if (focus) box.Focus();
-        box.CaretIndex = caret;
-        box.BringIntoView();
-        if (!focus) SyncBar(target);
+        _syncedParagraph = -1;
+        Editor.SetItems(document.Paragraphs().Select((text, index) => new ParagraphItem(index, text, formats[index])).ToList());
+        if (caretParagraph is { } paragraph) Editor.SetCaret(new DocumentPosition(paragraph, caretOffset));
+        else SyncBar(CurrentParagraph);
+        if (focus) Editor.Focus();
     }
 
     private void OnTextEdited(int index)
@@ -159,289 +137,6 @@ public partial class MainWindow : Window
         _history?.Record(coalesce: false);
         _lastTyped = NoParagraph;
         UpdateTitle();
-    }
-
-    private void Step(bool undo, TextBox? source)
-    {
-        if (_history is null) return;
-        var index = (source?.DataContext as ParagraphItem)?.Index ?? default;
-        var caret = source?.CaretIndex ?? default;
-        _lastTyped = NoParagraph;
-        var moved = undo ? _history.Undo() : _history.Redo();
-        if (!moved)
-        {
-            Status.Text = undo ? "Nothing to undo." : "Nothing to redo.";
-            return;
-        }
-        var last = Math.Max(default(int), _document!.Paragraphs().Count - 1);
-        ShowParagraphs(Math.Clamp(index, default(int), last), caret);
-        Status.Text = undo ? "Undone." : "Redone.";
-        UpdateTitle();
-    }
-
-    // ---- Whole-document selection, clipboard ----
-
-    /// <summary>Selects or deselects every paragraph. While selected, copy, cut, paste, Delete, typing and formatting act on the whole document.</summary>
-    public void SelectDocument(bool selected)
-    {
-        _allSelected = selected;
-        Paragraphs.UpdateLayout();
-        foreach (var box in Boxes())
-        {
-            box.Classes.Set("docselected", selected);
-            if (selected) box.ClearSelection();
-        }
-        if (selected) Status.Text = "Whole document selected.";
-    }
-
-    private string AllText() => string.Join("\n", _document!.Paragraphs());
-
-    private async Task CopyAll()
-    {
-        if (Clipboard is { } clipboard) await clipboard.SetTextAsync(AllText());
-        Status.Text = "Copied the whole document.";
-    }
-
-    private async Task CutAll()
-    {
-        await CopyAll();
-        ReplaceDocument(string.Empty);
-    }
-
-    /// <summary>Clears the text of the whole document (paragraphs that can be removed are), then puts <paramref name="text"/> in.</summary>
-    public void ReplaceDocument(string text)
-    {
-        if (_document is null) return;
-        _document.DeleteParagraphs(0, _document.Paragraphs().Count - 1);
-        var paragraph = 0;
-        var offset = 0;
-        if (text.Length > default(int)) (paragraph, offset) = _document.InsertText(0, 0, 0, text);
-        StructureChanged();
-        ShowParagraphs(paragraph, offset);
-        Status.Text = text.Length == default ? "Document cleared." : "Document replaced.";
-    }
-
-    private void OnPasting(object? sender, RoutedEventArgs e)
-    {
-        // The find and replace boxes paste as any text box does.
-        if (e.Source is not TextBox { DataContext: ParagraphItem } box) return;
-        e.Handled = true;
-        _ = Run("Couldn't paste", "Try again.", () => PasteAsync(box));
-    }
-
-    private async Task PasteAsync(TextBox? box)
-    {
-        var text = Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
-        if (!string.IsNullOrEmpty(text)) PasteText(box, text);
-    }
-
-    /// <summary>Pastes text over the selection. Line breaks in it become new paragraphs.</summary>
-    public void PasteText(TextBox? box, string text)
-    {
-        if (_document is null) return;
-        if (_allSelected)
-        {
-            ReplaceDocument(text);
-            return;
-        }
-        if (box?.DataContext is not ParagraphItem item) return;
-        var start = Math.Min(box.SelectionStart, box.SelectionEnd);
-        var selected = Math.Abs(box.SelectionEnd - box.SelectionStart);
-        if (selected == default) start = box.CaretIndex;
-        var (paragraph, offset) = _document.InsertText(item.Index, start, selected, text);
-        StructureChanged();
-        ShowParagraphs(paragraph, offset);
-        Status.Text = paragraph > item.Index ? "Pasted. New paragraphs added." : "Pasted.";
-    }
-
-    // ---- Editing ----
-
-    private int Clamped(int index) => Math.Clamp(index, default, Math.Max(default, _document!.Paragraphs().Count - 1));
-
-    /// <summary>Puts a line break or tab where the caret is, in place of any selection.</summary>
-    private void InsertAtSelection(ParagraphItem item, TextBox box, string text)
-    {
-        var (start, selected) = SelectionOf(box);
-        if (_pending is { } next && next.Index == item.Index && next.Caret == box.CaretIndex)
-        {
-            TypeFormatted(box, text, next);
-            return;
-        }
-        _document!.ReplaceText(item.Index, start, selected, text);
-        StructureChanged();
-        ShowParagraphs(item.Index, start + text.Length);
-    }
-
-    /// <summary>Ctrl+Enter: what follows the caret starts on a new page.</summary>
-    private void InsertPageBreak(ParagraphItem item, TextBox box)
-    {
-        SplitAt(item, box);
-        _document!.SetPageBreakBefore(item.Index + 1, true);
-        StructureChanged();
-        ShowParagraphs(item.Index + 1);
-        Status.Text = "Page break added.";
-    }
-
-    /// <summary>Splits the paragraph at the caret, removing any selection. At the end, the new one gets the style that follows.</summary>
-    private void SplitAt(ParagraphItem item, TextBox box)
-    {
-        var document = _document!;
-        var (start, selected) = SelectionOf(box);
-        var atEnd = start + selected >= (box.Text?.Length ?? 0);
-        if (selected > 0) document.ReplaceText(item.Index, start, selected, string.Empty);
-        document.SplitParagraph(item.Index, start);
-        if (atEnd) document.ApplyNextStyle(item.Index + 1);
-    }
-
-    /// <summary>Backspace at the start of a paragraph takes away, in turn, its list marker, its page break, then the break between paragraphs.</summary>
-    private void BackspaceAtStart(ParagraphItem item)
-    {
-        var format = _formats.ElementAtOrDefault(item.Index);
-        if (format?.List is not null)
-        {
-            _document!.SetList([item.Index], ListKind.None);
-            StructureChanged();
-            ShowParagraphs(item.Index);
-            Status.Text = "Taken out of the list.";
-        }
-        else if (format?.PageBreakBefore == true) RemovePageBreak(item.Index, item.Index, 0);
-        else if (item.Index > 0) Join(item.Index, item.Index - 1);
-    }
-
-    /// <summary>Delete at the end of a paragraph removes a page break that follows it, else joins the next paragraph on.</summary>
-    private void DeleteAtEnd(ParagraphItem item)
-    {
-        var next = item.Index + 1;
-        if (_formats.ElementAtOrDefault(next)?.PageBreakBefore == true) RemovePageBreak(next, item.Index, int.MaxValue);
-        else Join(next, item.Index);
-    }
-
-    private void RemovePageBreak(int index, int caretParagraph, int caret)
-    {
-        _document!.SetPageBreakBefore(index, false);
-        StructureChanged();
-        ShowParagraphs(caretParagraph, Math.Min(caret, _document.Paragraphs()[caretParagraph].Length));
-        Status.Text = "Page break removed.";
-    }
-
-    private void Join(int index, int into)
-    {
-        if (_document!.MergeWithPrevious(index) is { } joinAt)
-        {
-            StructureChanged();
-            ShowParagraphs(into, joinAt);
-            Status.Text = "Paragraphs joined.";
-        }
-        else Status.Text = "Can't join these paragraphs. Something other than plain text is in the way.";
-    }
-
-    // ---- Find and replace ----
-
-    private bool MatchCaseOn => MatchCase.IsChecked == true;
-
-    private void OpenFind(bool replace, TextBox? source)
-    {
-        if (source?.DataContext is ParagraphItem && source.SelectionStart != source.SelectionEnd && source.Text is { } text)
-        {
-            var start = Math.Min(source.SelectionStart, source.SelectionEnd);
-            var picked = text.Substring(start, Math.Abs(source.SelectionEnd - source.SelectionStart));
-            if (!picked.Contains('\n') && !picked.Contains('\t')) FindBox.Text = picked;
-        }
-        FindBar.IsVisible = true;
-        var target = replace ? ReplaceBox : FindBox;
-        target.Focus();
-        target.SelectAll();
-    }
-
-    private void OnFindButton(object? sender, RoutedEventArgs e) => OpenFind(false, Boxes().ElementAtOrDefault(_current));
-
-    private void OnCloseFind(object? sender, RoutedEventArgs e)
-    {
-        FindBar.IsVisible = false;
-        Boxes().ElementAtOrDefault(_current)?.Focus();
-    }
-
-    private void OnFindNext(object? sender, RoutedEventArgs e) => FindNext(false);
-
-    private void OnFindPrevious(object? sender, RoutedEventArgs e) => FindNext(true);
-
-    private void OnReplace(object? sender, RoutedEventArgs e) => ReplaceCurrent();
-
-    private void OnReplaceAll(object? sender, RoutedEventArgs e) => ReplaceAllMatches();
-
-    private bool InFindBar => FocusManager?.GetFocusedElement() is Visual focused && FindBar.IsVisualAncestorOf(focused);
-
-    /// <summary>Selects the next (or previous) match in the document, wrapping round.</summary>
-    public bool FindNext(bool backwards)
-    {
-        if (_document is null) return false;
-        if (FindBox.Text is not { Length: > 0 } needle)
-        {
-            Status.Text = "Type something to find.";
-            return false;
-        }
-        var box = Boxes().ElementAtOrDefault(_current);
-        var offset = default(int);
-        if (box is not null)
-        {
-            var hasSelection = box.SelectionStart != box.SelectionEnd;
-            offset = !hasSelection ? box.CaretIndex : backwards ? Math.Min(box.SelectionStart, box.SelectionEnd) : Math.Max(box.SelectionStart, box.SelectionEnd);
-        }
-        if (_document.Find(needle, MatchCaseOn, _current, offset, backwards) is not { } hit)
-        {
-            Status.Text = $"Nothing found for \"{needle}\".";
-            return false;
-        }
-        var target = Boxes().ElementAtOrDefault(hit.Paragraph);
-        if (target is null) return false;
-        if (_allSelected) SelectDocument(false);
-        foreach (var other in Boxes().Where(b => b.SelectionStart != b.SelectionEnd)) other.ClearSelection();
-        _current = hit.Paragraph;
-        // From the find bar, focus stays there, so pressing Enter again finds the next match instead of editing the text.
-        if (!InFindBar) target.Focus();
-        target.Select(hit.Start, hit.Start + needle.Length);
-        target.BringIntoView();
-        var total = _document.CountMatches(needle, MatchCaseOn);
-        Status.Text = total == 1 ? "1 match." : $"{total} matches.";
-        return true;
-    }
-
-    /// <summary>Replaces the selected match, then moves on to the next. If nothing is selected it just finds the first match.</summary>
-    public void ReplaceCurrent()
-    {
-        if (_document is null || FindBox.Text is not { Length: > 0 } needle) return;
-        var box = Boxes().ElementAtOrDefault(_current);
-        if (box?.Text is { } text && box.SelectionStart != box.SelectionEnd)
-        {
-            var start = Math.Min(box.SelectionStart, box.SelectionEnd);
-            var length = Math.Abs(box.SelectionEnd - box.SelectionStart);
-            var comparison = MatchCaseOn ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            if (length == needle.Length && string.Equals(text.Substring(start, length), needle, comparison))
-            {
-                var replacement = ReplaceBox.Text ?? string.Empty;
-                _document.ReplaceText(_current, start, length, replacement);
-                StructureChanged();
-                ShowParagraphs(_current, start + replacement.Length, focus: !InFindBar);
-                if (!FindNext(false)) Status.Text = "Replaced. No more matches.";
-                return;
-            }
-        }
-        FindNext(false);
-    }
-
-    public int ReplaceAllMatches()
-    {
-        if (_document is null || FindBox.Text is not { Length: > 0 } needle) return default;
-        var count = _document.ReplaceAll(needle, ReplaceBox.Text ?? string.Empty, MatchCaseOn);
-        if (count == default)
-        {
-            Status.Text = $"Nothing found for \"{needle}\".";
-            return default;
-        }
-        StructureChanged();
-        ShowParagraphs();
-        Status.Text = count == 1 ? "Replaced 1 match." : $"Replaced {count} matches.";
-        return count;
     }
 
     private void UpdateTitle()
