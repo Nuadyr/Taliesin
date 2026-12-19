@@ -418,6 +418,9 @@ Check(store.List(doc).Select(v => v.Id).SequenceEqual([second.Id, first.Id]), "v
 Check(store.Read(doc, first.Id).SequenceEqual(new byte[] { 1, 2, 3 }), "a version reads back exactly");
 store.Add(doc, [4, 5, 6], "Sent to client");
 Check(store.List(doc)[default].Label == "Sent to client" && store.List(doc).Count == 2, "naming the newest version names it in place");
+store.Add(doc, [4, 5, 6], "Second name");
+Check(store.List(doc).Count == 3 && store.List(doc).Select(v => v.Label).Contains("Sent to client") && store.List(doc)[default].Label == "Second name", "naming an already named version keeps the first name");
+store.Delete(doc, store.List(doc)[default].Id);
 store.Rename(doc, first.Id, "  Start ");
 Check(store.List(doc).Any(v => v.Label == "Start"), "rename trims");
 store.Rename(doc, first.Id, "");

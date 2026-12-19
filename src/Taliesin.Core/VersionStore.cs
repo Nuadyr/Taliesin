@@ -67,7 +67,8 @@ public sealed class VersionStore
 
     /// <summary>
     /// Stores a copy of the document. When it is identical to the newest version nothing new is stored, and that version is returned
-    /// (given <paramref name="label"/> if one is passed). Unnamed automatic versions beyond the newest 200 are dropped, oldest first.
+    /// (given <paramref name="label"/> if one is passed and it has no name yet; a version that already has a different name is never renamed,
+    /// so the named copy is stored as a version of its own). Unnamed automatic versions beyond the newest 200 are dropped, oldest first.
     /// </summary>
     public DocumentVersion Add(string documentPath, byte[] data, string? label = null, VersionKind kind = VersionKind.Saved)
     {
@@ -75,9 +76,9 @@ public sealed class VersionStore
         var hash = Convert.ToHexString(SHA256.HashData(data));
         var name = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
         var newest = index.Versions.OrderByDescending(v => v.SavedUtc).ThenByDescending(v => v.Id, StringComparer.Ordinal).FirstOrDefault();
-        if (newest is not null && newest.Hash == hash)
+        if (newest is not null && newest.Hash == hash && (name is null || newest.Label is null || newest.Label == name))
         {
-            if (name is null) return newest;
+            if (name is null || newest.Label == name) return newest;
             var renamed = newest with { Label = name };
             index.Versions[index.Versions.IndexOf(newest)] = renamed;
             WriteIndex(documentPath, index);

@@ -257,7 +257,16 @@ public partial class MainWindow
         }
     }
 
-    private static ComboBoxItem ColourItem(string name, string hex)
+    private static readonly (string Name, string Value, string Hex)[] Highlights =
+    [
+        ("No highlight", "", AutoColour), ("Yellow", "yellow", "FFFF00"), ("Green", "green", "00FF00"), ("Cyan", "cyan", "00FFFF"),
+        ("Magenta", "magenta", "FF00FF"), ("Red", "red", "FF0000"), ("Grey", "lightGray", "D3D3D3")
+    ];
+
+    private static ComboBoxItem ColourItem(string name, string hex) => SwatchItem(name, hex, hex);
+
+    /// <summary>A drop-down item with a swatch beside its name. <paramref name="tag"/> is what choosing it applies; <paramref name="hex"/> is the swatch colour, or automatic for none.</summary>
+    private static ComboBoxItem SwatchItem(string name, string tag, string hex)
     {
         var swatch = new Border
         {
@@ -266,7 +275,7 @@ public partial class MainWindow
         };
         var item = new ComboBoxItem
         {
-            Tag = hex,
+            Tag = tag,
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = SwatchGap,
@@ -281,7 +290,7 @@ public partial class MainWindow
     {
         var caption = new TextBlock
         {
-            Text = name, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = name, HorizontalAlignment = HorizontalAlignment.Center,
             FontWeight = name.StartsWith(HeadingPrefix, StringComparison.Ordinal) || name == "Title" ? FontWeight.Bold : FontWeight.Normal
         };
         caption.Bind(TextBlock.FontSizeProperty, caption.GetResourceObservable("RibbonCaption"));
@@ -318,8 +327,7 @@ public partial class MainWindow
             _styleNames.Clear();
             foreach (var style in _document.AvailableStyles()) StyleGallery.Children.Add(StyleButton(style.Id, style.Name));
             HighlightBox.Items.Clear();
-            foreach (var (label, value) in new[] { ("No highlight", ""), ("Yellow", "yellow"), ("Green", "green"), ("Cyan", "cyan"), ("Magenta", "magenta"), ("Red", "red"), ("Grey", "lightGray") })
-                HighlightBox.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+            foreach (var (label, value, hex) in Highlights) HighlightBox.Items.Add(SwatchItem(label, value, hex));
             CharacterStyleBox.Items.Clear();
             CharacterStyleBox.Items.Add(new ComboBoxItem { Content = "No text style", Tag = "" });
             foreach (var style in _document.CharacterStyles()) CharacterStyleBox.Items.Add(new ComboBoxItem { Content = style.Name, Tag = style.Id });

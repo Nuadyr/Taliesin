@@ -71,7 +71,7 @@
                   <ComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" />
                   <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="ab" HorizontalAlignment="Center" />
-                    <Border Height="3" Background="#FFE600" />
+                    <Border Height="3" Background="#FFFF00" />
                   </StackPanel>
                 </Grid>
                 <ComboBox x:Name="CharacterStyleBox" Width="116" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
@@ -152,17 +152,25 @@
         </WrapPanel>
       </TabItem>
     </TabControl>
-    <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,0,16,8">
-      <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <TextBox x:Name="FindBox" Width="200" PlaceholderText="Find" AutomationProperties.Name="Find" />
-        <TextBox x:Name="ReplaceBox" Width="200" PlaceholderText="Replace with" AutomationProperties.Name="Replace with" />
-        <CheckBox x:Name="MatchCase" Content="Match case" VerticalAlignment="Center" />
-        <Button Classes="outlined" Padding="16,8" Click="OnFindPrevious" Content="Previous" />
-        <Button Classes="outlined" Padding="16,8" Click="OnFindNext" Content="Next" />
-        <Button Classes="outlined" Padding="16,8" Click="OnReplace" Content="Replace" />
-        <Button Classes="outlined" Padding="16,8" Click="OnReplaceAll" Content="Replace all" />
-        <Button Classes="outlined" Padding="16,8" Click="OnCloseFind" Content="Close" />
-      </WrapPanel>
+    <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="8,0,0,0" Classes="outlined" Padding="16,8" Click="OnCloseFind" Content="Close" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Find" FontSize="{DynamicResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
+            <TextBox x:Name="FindBox" Width="200" AutomationProperties.Name="Find" />
+          </StackPanel>
+          <StackPanel Spacing="2">
+            <TextBlock Text="Replace with" FontSize="{DynamicResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
+            <TextBox x:Name="ReplaceBox" Width="200" AutomationProperties.Name="Replace with" />
+          </StackPanel>
+          <CheckBox x:Name="MatchCase" Content="Match case" VerticalAlignment="Bottom" />
+          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindPrevious" Content="Previous" />
+          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindNext" Content="Next" />
+          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnReplace" Content="Replace" />
+          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnReplaceAll" Content="Replace all" />
+        </WrapPanel>
+      </DockPanel>
     </Border>
     <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Press Ctrl+N for a new document, or Ctrl+O to open one."
                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
@@ -170,7 +178,7 @@
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
       <ScrollViewer x:Name="DocumentScroll">
-        <local:DocumentEditor x:Name="Editor" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" />
+        <local:DocumentEditor x:Name="Editor" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" AutomationProperties.HelpText="Tab types a tab. Press F6 to move to the ribbon." />
       </ScrollViewer>
     </Border>
   </DockPanel>

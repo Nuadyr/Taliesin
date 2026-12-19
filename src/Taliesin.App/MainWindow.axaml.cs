@@ -30,6 +30,7 @@ public partial class MainWindow : Window
 
     private const int AutosaveSeconds = 30;
     private const string UntitledName = "Untitled";
+    private const string LeaveHint = "Tab types a tab; F6 moves to the ribbon.";
 
     public bool HasEdits => _document?.IsDirty == true;
 
@@ -67,7 +68,7 @@ public partial class MainWindow : Window
     public void LoadDocument(string path)
     {
         var document = DocxPackage.Load(path);
-        Attach(document, path, unsaved: false, $"Opened {Path.GetFileName(path)}.");
+        Attach(document, path, unsaved: false, $"Opened {Path.GetFileName(path)}. {LeaveHint}");
         // Keep the file as first opened, so there is always a version to go back to.
         Record("keep the original", () =>
         {
@@ -79,7 +80,7 @@ public partial class MainWindow : Window
     public void NewDocument()
     {
         var letter = DocxPackage.UsesLetterPaper(RegionInfo.CurrentRegion.TwoLetterISORegionName);
-        Attach(DocxPackage.CreateBlank(letter), null, unsaved: false, "New document. Start typing; Save asks for a name.");
+        Attach(DocxPackage.CreateBlank(letter), null, unsaved: false, $"New document. Start typing; Save asks for a name. {LeaveHint}");
         Editor.Focus();
     }
 
@@ -183,27 +184,20 @@ public partial class MainWindow : Window
         if (_document is null) return;
         var check = await SaveChecked(path);
         if (check is null) return;
-        var changed = _document.Differences(DocxPackage.Load(path));
-        var expected = _document.PendingParts();
-        if (changed.All(name => expected.Contains(name)))
+        var previous = _path;
+        _document.Commit();
+        _history?.MarkSaved();
+        _lastTyped = NoParagraph;
+        _path = path;
+        DeleteRecoveryCopy();
+        UpdateTitle();
+        Status.Text = $"Saved {Path.GetFileName(path)}. {(check.Outcome == ValidationOutcome.Valid ? "Checked with Python: the file is sound." : $"Not checked: {check.Detail}")}";
+        // A history that can't be kept never stops a save.
+        Record("keep a version", () =>
         {
-            var previous = _path;
-            _document.Commit();
-            _history?.MarkSaved();
-            _lastTyped = NoParagraph;
-            _path = path;
-            DeleteRecoveryCopy();
-            UpdateTitle();
-            Status.Text = $"Saved {Path.GetFileName(path)}. {(check.Outcome == ValidationOutcome.Valid ? "Checked with Python: the file is sound." : $"Not checked: {check.Detail}")}";
-            // A history that can't be kept never stops a save.
-            Record("keep a version", () =>
-            {
-                if (previous is not null) _versions.CopyHistory(previous, path);
-                _versions.Add(path, File.ReadAllBytes(path));
-            });
-            return;
-        }
-        await ShowDialog(Tone.Danger, "Saved file differs", $"These parts changed unexpectedly: {string.Join(", ", changed)}.", "Close");
+            if (previous is not null) _versions.CopyHistory(previous, path);
+            _versions.Add(path, File.ReadAllBytes(path));
+        });
     }
 
     private const int SaveAttempts = 3;
@@ -212,7 +206,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// Writes the document next to <paramref name="path"/>, checks it with Python, and only then moves it into place, so a file that
     /// fails its check never replaces a good one. A failed check is retried (the file is written and checked again) up to three times.
-    /// Returns the check's result, or null when the save was stopped. The window is locked meanwhile so nothing is typed mid-save.
+    /// Returns the check's result, or null when the save was stopped (the check failed, or the written file differs from the document). The window is locked meanwhile so nothing is typed mid-save.
     /// </summary>
     private async Task<ValidationResult?> SaveChecked(string path)
     {
@@ -236,6 +230,16 @@ public partial class MainWindow : Window
                 Status.Text = "Not saved. The file failed its check.";
                 await ShowDialog(Tone.Danger, "Save stopped",
                     $"The file failed its check {SaveAttempts} times, so your existing file was left as it was and your edits are still open. {result.Detail}", "Close");
+                return null;
+            }
+            // Compare what was written with what was meant to be written before it replaces anything.
+            var changed = _document!.Differences(DocxPackage.Load(staging));
+            var expected = _document.PendingParts();
+            if (!changed.All(name => expected.Contains(name)))
+            {
+                Status.Text = "Not saved. The written file differs from the document.";
+                await ShowDialog(Tone.Danger, "Save stopped",
+                    $"These parts changed unexpectedly: {string.Join(", ", changed)}. Your existing file was left as it was and your edits are still open.", "Close");
                 return null;
             }
             File.Move(staging, path, overwrite: true);

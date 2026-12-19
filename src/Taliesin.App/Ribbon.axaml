@@ -86,7 +86,7 @@
     <Setter Property="Stretch" Value="Uniform" />
   </Style>
   <Style Selector="Button.style">
-    <Setter Property="Width" Value="{StaticResource RibbonStyleWidth}" />
+    <Setter Property="MinWidth" Value="{StaticResource RibbonStyleWidth}" />
   </Style>
   <Style Selector="Button.style.current /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
