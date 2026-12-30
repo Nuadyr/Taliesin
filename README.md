@@ -2,6 +2,15 @@
 
 A simple, fast word processor for the Linux desktop. Taliesin writes and reads Word (`.docx`) files, so what you make opens in Word, LibreOffice and anywhere else that handles them.
 
+## Install
+
+Download from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest). There is nothing to compile.
+
+- **Debian, Ubuntu or Mint:** open the `.deb` file and choose Install. Or run `sudo apt install ./taliesin_*.deb`.
+- **Other distributions:** download the `.AppImage` file. In its Properties, allow it to run as a program, then open it.
+
+To build from source instead, run `sh build.sh`.
+
 ## Getting started
 
 - **Start a new document:** press Ctrl+N, or choose New. You get an empty page ready to type on. Taliesin picks A4 or Letter to suit your country.

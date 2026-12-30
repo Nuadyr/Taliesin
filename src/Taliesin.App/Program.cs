@@ -22,7 +22,8 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow();
+            // A file manager passes the double-clicked document as the first argument.
+            desktop.MainWindow = new MainWindow { StartupPath = desktop.Args is [var path, ..] ? path : null };
         base.OnFrameworkInitializationCompleted();
     }
 }

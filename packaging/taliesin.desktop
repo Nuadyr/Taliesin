@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Taliesin
+GenericName=Word Processor
+Comment=Write and edit Word documents
+Exec=taliesin %f
+Icon=taliesin
+Terminal=false
+Categories=Office;WordProcessor;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+StartupWMClass=Taliesin

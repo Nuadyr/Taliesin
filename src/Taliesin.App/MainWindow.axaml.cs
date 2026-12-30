@@ -283,10 +283,20 @@ public partial class MainWindow : Window
         DeleteRecoveryCopy();
     }
 
+    /// <summary>A document to open at startup, when Taliesin was started with one.</summary>
+    public string? StartupPath { get; init; }
+
     protected override async void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
         if (_offerRecovery) await Run("Couldn't recover earlier work", "Your earlier work is still kept; try again next time you start.", OfferRecovery);
+        // Recovered work wins, so that opening a file never replaces it.
+        if (StartupPath is { } path && _document is null)
+            await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", () =>
+            {
+                LoadDocument(Path.GetFullPath(path));
+                return Task.CompletedTask;
+            });
     }
 
     // ---- New documents ----
