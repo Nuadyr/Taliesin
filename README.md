@@ -6,7 +6,9 @@ A simple, fast word processor for the Linux desktop. Taliesin writes and reads W
 
 Copy the commands for your distribution into a terminal. They install the latest release and add Taliesin to the application menu.
 
-### Debian | Ubuntu, Linux Mint
+### Debian | Ubuntu, Linux Mint, LMDE
+
+Use the same commands on both Linux Mint (Ubuntu based) and LMDE (Linux Mint Debian Edition).
 
 ```sh
 sudo apt update && sudo apt install curl
