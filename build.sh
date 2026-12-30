@@ -8,10 +8,10 @@ has_sdk() { command -v dotnet >/dev/null 2>&1 && dotnet --list-sdks | grep -q "^
 
 if ! has_sdk; then
     echo "Installing the .NET $SDK_MAJOR SDK. You may be asked for your password."
-    if command -v apt-get >/dev/null; then sudo apt-get update && sudo apt-get install -y "dotnet-sdk-$SDK_MAJOR.0"
-    elif command -v dnf >/dev/null; then sudo dnf install -y "dotnet-sdk-$SDK_MAJOR.0"
-    elif command -v pacman >/dev/null; then sudo pacman -S --needed dotnet-sdk
-    elif command -v zypper >/dev/null; then sudo zypper install "dotnet-sdk-$SDK_MAJOR.0"
+    if command -v apt-get >/dev/null; then sudo apt-get update && sudo apt-get install -y "dotnet-sdk-$SDK_MAJOR.0" || true
+    elif command -v dnf >/dev/null; then sudo dnf install -y "dotnet-sdk-$SDK_MAJOR.0" || true
+    elif command -v pacman >/dev/null; then sudo pacman -S --needed "dotnet-sdk-$SDK_MAJOR.0" || true
+    elif command -v zypper >/dev/null; then sudo zypper install "dotnet-sdk-$SDK_MAJOR.0" || true
     fi
     has_sdk || { echo "Install the .NET $SDK_MAJOR SDK by hand, then run this again."; exit 1; }
 fi

@@ -27,6 +27,7 @@ if [ "${1:-}" = remove ]; then
 fi
 
 [ "$(uname -m)" = x86_64 ] || { echo "Releases are x86_64 only. Build from source: sh build.sh"; exit 1; }
+if ldd --version 2>&1 | grep -qi musl; then echo "The release needs glibc, so it won't run on musl systems."; exit 1; fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

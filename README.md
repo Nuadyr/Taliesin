@@ -66,7 +66,19 @@ Where this doesn't work:
 - **NixOS:** the release won't run unpatched.
 - **SteamOS and openSUSE MicroOS:** the package commands above don't apply. `sh install.sh` installs to your home folder, but needs the libraries to be there already.
 
-To install by hand, download the `.deb` or `.AppImage` from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest). To build from source, run `sh build.sh`.
+To install by hand, download a file from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest), then run the matching command in the download folder:
+
+- `.deb`: `sudo apt install ./taliesin_*_amd64.deb`
+- `.AppImage`: `chmod +x Taliesin-x86_64.AppImage && ./Taliesin-x86_64.AppImage` (if it reports a FUSE error, add `--appimage-extract-and-run`)
+
+To build from source you need git and the .NET 10 SDK. `build.sh` tries to install the SDK with apt, dnf, pacman or zypper. On [Debian and LMDE](https://learn.microsoft.com/en-us/dotnet/core/install/linux-debian) and [openSUSE Leap](https://learn.microsoft.com/en-us/dotnet/core/install/linux-opensuse), add Microsoft's package repository first. A source build does not add Taliesin to the application menu.
+
+```sh
+git clone https://github.com/Nuadyr/Taliesin
+cd Taliesin
+sh build.sh
+./dist/Taliesin
+```
 
 ## Getting started
 
