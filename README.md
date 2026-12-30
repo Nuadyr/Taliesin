@@ -22,7 +22,16 @@ curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/insta
 sh install.sh
 ```
 
-### Arch | Arch Linux, Manjaro
+### Fedora Atomic | Bazzite, Silverblue
+
+No packages to install first.
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+### Arch | CachyOS, Arch Linux
 
 ```sh
 sudo pacman -Syu --needed curl python icu fontconfig libx11 libice libsm libxkbcommon wayland
@@ -53,7 +62,7 @@ Where this doesn't work:
 - **ARM processors:** releases are x86_64 only. Build from source.
 - **Alpine, Void (musl) and other musl systems:** the release needs glibc.
 - **NixOS:** the release won't run unpatched.
-- **Immutable systems (Silverblue, SteamOS, MicroOS):** the package commands above don't apply. `sh install.sh` installs to your home folder, but needs the libraries to be there already.
+- **SteamOS and openSUSE MicroOS:** the package commands above don't apply. `sh install.sh` installs to your home folder, but needs the libraries to be there already.
 
 To install by hand, download the `.deb` or `.AppImage` from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest). To build from source, run `sh build.sh`.
 
