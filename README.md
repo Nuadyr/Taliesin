@@ -4,12 +4,58 @@ A simple, fast word processor for the Linux desktop. Taliesin writes and reads W
 
 ## Install
 
-Download from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest). There is nothing to compile.
+Copy the commands for your distribution into a terminal. They install the latest release and add Taliesin to the application menu.
 
-- **Debian, Ubuntu or Mint:** open the `.deb` file and choose Install. Or run `sudo apt install ./taliesin_*.deb`.
-- **Other distributions:** download the `.AppImage` file. In its Properties, allow it to run as a program, then open it.
+### Debian | Ubuntu, Linux Mint
 
-To build from source instead, run `sh build.sh`.
+```sh
+sudo apt update && sudo apt install curl
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+### Fedora | Fedora, RHEL
+
+```sh
+sudo dnf install curl python3 libicu fontconfig libX11 libICE libSM libxkbcommon libwayland-client
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+### Arch | Arch Linux, Manjaro
+
+```sh
+sudo pacman -Syu --needed curl python icu fontconfig libx11 libice libsm libxkbcommon wayland
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+### openSUSE | Tumbleweed, Leap
+
+```sh
+sudo zypper install curl python3 libicu fontconfig libX11-6 libICE6 libSM6 libxkbcommon0 libwayland-client0
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+### Void (glibc) | Void Linux
+
+```sh
+sudo xbps-install -S curl python3 icu-libs fontconfig libX11 libICE libSM libxkbcommon wayland
+curl -fsSLO https://raw.githubusercontent.com/Nuadyr/Taliesin/main/install/install.sh
+sh install.sh
+```
+
+To remove it, run `sh install.sh remove`.
+
+Where this doesn't work:
+
+- **ARM processors:** releases are x86_64 only. Build from source.
+- **Alpine, Void (musl) and other musl systems:** the release needs glibc.
+- **NixOS:** the release won't run unpatched.
+- **Immutable systems (Silverblue, SteamOS, MicroOS):** the package commands above don't apply. `sh install.sh` installs to your home folder, but needs the libraries to be there already.
+
+To install by hand, download the `.deb` or `.AppImage` from the [latest release](https://github.com/Nuadyr/Taliesin/releases/latest). To build from source, run `sh build.sh`.
 
 ## Getting started
 
