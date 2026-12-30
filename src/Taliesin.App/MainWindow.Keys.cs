@@ -34,9 +34,10 @@ public partial class MainWindow
         switch (modifiers, key)
         {
             case (Ctrl, Key.W) or (Ctrl, Key.Q): Close(); return true;
+            case (NoModifier, Key.F1): _ = ShowDialog(Tone.Brand, "Keyboard shortcuts", Shortcuts, "Close"); return true;
             case (NoModifier, Key.F12) when _document is not null: OnSaveAs(null, new RoutedEventArgs()); return true;
             case (NoModifier, Key.F6) or (Shift, Key.F6): SwitchPane(); return true;
-            default: return false;
+            default: return ExtraKey(modifiers, key);
         }
     }
 
@@ -160,6 +161,11 @@ public partial class MainWindow
     /// <summary>F6: moves between the document and the ribbon, since Tab types a tab in the document.</summary>
     private void SwitchPane()
     {
+        if (InDocument && !RibbonTabs.IsVisible)
+        {
+            RibbonTabs.IsVisible = true;
+            RibbonTabs.UpdateLayout();
+        }
         if (InDocument) (RibbonTabs.SelectedItem as TabItem)?.Focus(NavigationMethod.Tab);
         else Editor.Focus();
     }

@@ -21,6 +21,9 @@
         <Button HotKey="Ctrl+O" Click="OnOpen" Classes="flat" ToolTip.Tip="Open (Ctrl+O)">
           <AccessText Text="_Open" />
         </Button>
+        <Button x:Name="RecentButton" Classes="flat" ToolTip.Tip="Recent files (Ctrl+Shift+O)">
+          <AccessText Text="_Recent" />
+        </Button>
         <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="flat save" ToolTip.Tip="Save (Ctrl+S)">
           <AccessText Text="_Save" />
         </Button>
@@ -172,15 +175,19 @@
         </WrapPanel>
       </DockPanel>
     </Border>
-    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Press Ctrl+N for a new document, or Ctrl+O to open one."
+    <TextBlock x:Name="WordCount" DockPanel.Dock="Bottom" Margin="16,0,16,8" HorizontalAlignment="Right"
+               Foreground="{DynamicResource OnSurfaceVariant}" />
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Press Ctrl+N for a new document, or Ctrl+O to open one. F1 lists shortcuts."
                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                Foreground="{DynamicResource OnSurfaceVariant}" />
+    <LayoutTransformControl x:Name="ZoomHost">
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
       <ScrollViewer x:Name="DocumentScroll">
         <local:DocumentEditor x:Name="Editor" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" AutomationProperties.HelpText="Tab types a tab. Press F6 to move to the ribbon." />
       </ScrollViewer>
     </Border>
+    </LayoutTransformControl>
   </DockPanel>
   <local:HistoryPanel x:Name="HistoryPanel" IsVisible="False" />
   <local:IrisDialog x:Name="Dialog" IsVisible="False" />

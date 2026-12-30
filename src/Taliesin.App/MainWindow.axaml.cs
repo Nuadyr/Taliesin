@@ -36,6 +36,7 @@ public partial class MainWindow : Window
 
     public MainWindow() : this(new VersionStore(AppData.Versions()), new RecoveryStore(AppData.Recovery()), offerRecovery: true)
     {
+        RememberPlacement();
     }
 
     /// <summary>For tests: keeps history and recovery copies in the given stores, and doesn't offer to recover earlier work.</summary>
@@ -51,6 +52,7 @@ public partial class MainWindow : Window
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         Editor.SelectionChanged += OnEditorSelectionChanged;
         Editor.ContextFlyout = BuildDocumentMenu();
+        SetUpExtras();
     }
 
     /// <summary>Follows the caret: the format bar shows the look of the paragraph it is in, and formatting waiting for typed text is dropped if the caret moved.</summary>
@@ -142,6 +144,10 @@ public partial class MainWindow : Window
 
     private void UpdateTitle()
     {
+        if (_path is not null) _lastFolder = Path.GetDirectoryName(_path);
+        if (_path is not null) NoteRecent(_path);
+        _countTimer.Stop();
+        _countTimer.Start();
         var name = _document is null ? string.Empty : $"{(_path is null ? UntitledName : Path.GetFileName(_path))} – ";
         Title = $"{(HasEdits ? UnsavedMark : string.Empty)}{name}{(string)this.FindResource("AppName")!}";
     }
@@ -150,7 +156,7 @@ public partial class MainWindow : Window
         await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
         {
             if (!await ConfirmDiscard()) return;
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx] });
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx], SuggestedStartLocation = await StartFolder() });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             LoadDocument(path);
         });
@@ -172,8 +178,9 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             DefaultExtension = "docx",
+            SuggestedStartLocation = await StartFolder(),
             FileTypeChoices = [Docx],
-            SuggestedFileName = _path is null ? UntitledName : Path.GetFileName(_path)
+            SuggestedFileName = _path is null ? SuggestedName() : Path.GetFileName(_path)
         });
         if (file?.TryGetLocalPath() is not { } path) return;
         await Write(Path.HasExtension(path) ? path : path + ".docx");
@@ -191,7 +198,7 @@ public partial class MainWindow : Window
         _path = path;
         DeleteRecoveryCopy();
         UpdateTitle();
-        Status.Text = $"Saved {Path.GetFileName(path)}. {(check.Outcome == ValidationOutcome.Valid ? "Checked with Python: the file is sound." : $"Not checked: {check.Detail}")}";
+        Status.Text = $"Saved {Path.GetFileName(path)} at {DateTime.Now:HH:mm}. {(check.Outcome == ValidationOutcome.Valid ? "Checked with Python: the file is sound." : $"Not checked: {check.Detail}")}";
         // A history that can't be kept never stops a save.
         Record("keep a version", () =>
         {

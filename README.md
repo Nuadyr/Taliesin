@@ -22,6 +22,28 @@ The shortcuts are the ones Microsoft Word uses. Where Word has none for somethin
 
 Anything Taliesin can't edit yet, such as pictures, tables and headers, is left exactly as it was when you save.
 
+## Handy extras
+
+- Drag a `.docx` file onto the window to open it.
+- The word count is at the bottom right.
+- Recent, or Ctrl+Shift+O, lists the last eight files.
+- Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl+scroll. Ctrl+0 resets it.
+- F11 switches full screen on and off.
+- With text selected, the word count shows how many words are selected.
+- Alt+Shift+D inserts today's date.
+- Ctrl+F1 hides or shows the ribbon. F6 brings it back too.
+- A new document's suggested file name comes from its first line.
+- The word count includes an estimated reading time.
+- The Recent menu can open the current file's folder or clear the list.
+- Zoom level and ribbon visibility are remembered.
+- Ctrl+Shift+T reopens the previous file.
+- Ctrl+Shift+M switches between the system, light and dark themes.
+- Alt+Shift+T inserts the time.
+- The Recent menu can copy the current file's path.
+- The status bar shows when you last saved.
+- Press F1 for a list of shortcuts.
+- Taliesin remembers its window size and the folder you last used.
+
 ## Writing
 
 - The page is one continuous surface, so you can select, copy, delete and type over text that runs across paragraphs. Enter starts a new paragraph. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
