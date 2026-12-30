@@ -66,9 +66,7 @@ public partial class MainWindow
             _countTimer.Stop();
             _countTimer.Start();
         };
-        var menu = new MenuFlyout();
-        menu.Opening += (_, _) => FillRecent(menu);
-        RecentButton.Flyout = menu;
+        RecentButton.Click += (_, _) => ShowRecent();
     }
 
     private void CountWords()
@@ -91,9 +89,16 @@ public partial class MainWindow
         if (_recent.Count > RecentLimit) _recent.RemoveAt(RecentLimit);
     }
 
+    /// <summary>The menu is filled before it is shown; one filled while opening comes up empty.</summary>
+    private void ShowRecent()
+    {
+        var menu = new MenuFlyout();
+        FillRecent(menu);
+        menu.ShowAt(RecentButton);
+    }
+
     private void FillRecent(MenuFlyout menu)
     {
-        menu.Items.Clear();
         foreach (var path in _recent.Where(File.Exists))
         {
             // A TextBlock, so that an underscore in a file name is shown and not read as an access key.
@@ -209,7 +214,7 @@ public partial class MainWindow
             case (Ctrl, Key.OemMinus or Key.Subtract): SetZoom(_zoom - ZoomStep); return true;
             case (Ctrl, Key.D0 or Key.NumPad0): SetZoom(ZoomNormal); return true;
             case (Ctrl, Key.F1): ToggleRibbon(); return true;
-            case (CtrlShift, Key.O): RecentButton.Flyout?.ShowAt(RecentButton); return true;
+            case (CtrlShift, Key.O): ShowRecent(); return true;
             case (KeyModifiers.None, Key.F11):
                 if (WindowState == WindowState.FullScreen) WindowState = _beforeFullScreen;
                 else (_beforeFullScreen, WindowState) = (WindowState, WindowState.FullScreen);

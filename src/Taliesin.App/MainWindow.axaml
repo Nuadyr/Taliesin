@@ -175,11 +175,12 @@
         </WrapPanel>
       </DockPanel>
     </Border>
-    <TextBlock x:Name="WordCount" DockPanel.Dock="Bottom" Margin="16,0,16,8" HorizontalAlignment="Right"
-               Foreground="{DynamicResource OnSurfaceVariant}" />
-    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="16,8" Text="Press Ctrl+N for a new document, or Ctrl+O to open one. F1 lists shortcuts."
-               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-               Foreground="{DynamicResource OnSurfaceVariant}" />
+    <DockPanel DockPanel.Dock="Bottom" Margin="16,8">
+      <TextBlock x:Name="WordCount" DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="{DynamicResource OnSurfaceVariant}" />
+      <TextBlock x:Name="Status" Text="Press Ctrl+N for a new document, or Ctrl+O to open one. F1 lists shortcuts."
+                 TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                 Foreground="{DynamicResource OnSurfaceVariant}" />
+    </DockPanel>
     <LayoutTransformControl x:Name="ZoomHost">
     <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
             Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
