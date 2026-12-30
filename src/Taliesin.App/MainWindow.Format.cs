@@ -418,9 +418,11 @@ public partial class MainWindow
         if (_document is null) return;
         var page = _document.GetPage();
         PageBorder.MaxWidth = Math.Max(TwipsPerDip, page.Width) / (double)TwipsPerDip;
-        PageBorder.Padding = new Thickness(
-            Math.Max(0, page.Left) / (double)TwipsPerDip, Math.Max(0, page.Top) / (double)TwipsPerDip,
-            Math.Max(0, page.Right) / (double)TwipsPerDip, Math.Max(0, page.Bottom) / (double)TwipsPerDip);
+        Editor.SetPage(
+            new Size(PageBorder.MaxWidth, Math.Max(TwipsPerDip, page.Height) / (double)TwipsPerDip),
+            new Thickness(
+                Math.Max(0, page.Left) / (double)TwipsPerDip, Math.Max(0, page.Top) / (double)TwipsPerDip,
+                Math.Max(0, page.Right) / (double)TwipsPerDip, Math.Max(0, page.Bottom) / (double)TwipsPerDip));
         _updatingPage = true;
         try
         {

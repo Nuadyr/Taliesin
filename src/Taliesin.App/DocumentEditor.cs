@@ -37,18 +37,22 @@ public enum CaretMove
 }
 
 /// <summary>
-/// The page of text: every paragraph drawn one under another on a single surface, with one caret and one selection
-/// that can run across paragraphs, as in Word and Google Docs. It draws and moves the caret; the window makes the edits.
+/// The pages of text: sheets of the document's paper size, one under another, with the paragraphs flowing from each
+/// onto the next. There is one caret and one selection, which can run across paragraphs and pages, as in Word and
+/// Google Docs. It draws and moves the caret; the window makes the edits.
 /// </summary>
 public sealed class DocumentEditor : Control
 {
     private const double DipsPerHalfPoint = 2.0 / 3.0;
     private const double ParagraphSpacing = 8;
-    private const double PageBreakHeight = 26;
+    private const double PageGap = 16;
     private const double MarkerGap = 8;
     private const double MarkMarkWidth = 6;
     private const double LineHeightFactor = 1.3;
-    private const double DefaultWidth = 600;
+    private const double DefaultPageWidth = 816;
+    private const double DefaultPageHeight = 1056;
+    private const double DefaultPageMargin = 96;
+    private const double MinimumTextArea = 20;
     private const double SelectionOpacity = 0.35;
     private const double AutoScrollStep = 40;
     private const int BlinkMilliseconds = 530;
@@ -65,16 +69,20 @@ public sealed class DocumentEditor : Control
         public ParagraphItem Item { get; } = item;
         public TextLayout? Layout { get; set; }
         public TextLayout? Marker { get; set; }
-        public double Top { get; set; }
-        public double Height { get; set; }
         public double TextLeft { get; set; }
-        public double BreakHeight { get; set; }
-        public double TextTop => Top + BreakHeight;
+        public double[] LineHeights { get; set; } = [];
+        public List<Segment> Segments { get; } = [];
+        public double Top => Segments[0].Top;
+        public double Bottom => Segments[^1].Top + Segments[^1].Height;
     }
 
+    /// <summary>Lines of a paragraph on one page. Top is in this control; Offset is within the paragraph's own layout.</summary>
+    private readonly record struct Segment(int Page, int FirstLine, int LineCount, double Offset, double Top, double Height);
+
     private List<Block> _blocks = [];
-    private double _width = DefaultWidth;
-    private double _height;
+    private Size _page = new(DefaultPageWidth, DefaultPageHeight);
+    private Thickness _margins = new(DefaultPageMargin);
+    private int _pageCount = 1;
     private bool _dirty = true;
     private DocumentPosition _anchor;
     private DocumentPosition _caret;
@@ -135,6 +143,35 @@ public sealed class DocumentEditor : Control
     public ParagraphItem this[int index] => _blocks[index].Item;
 
     public int LengthOf(int paragraph) => _blocks[paragraph].Item.Text.Length;
+
+    /// <summary>How many sheets the document fills.</summary>
+    public int PageCount
+    {
+        get
+        {
+            EnsureLayout();
+            return _pageCount;
+        }
+    }
+
+    /// <summary>The sheet a place in the text is on, counting from zero.</summary>
+    public int PageOf(DocumentPosition position) =>
+        _blocks.Count == 0 ? 0 : (int)((CaretRect(position).Y + 0.5) / (_page.Height + PageGap));
+
+    /// <summary>Sets the size of each sheet and the margins around its text.</summary>
+    public void SetPage(Size page, Thickness margins)
+    {
+        if (page == _page && margins == _margins) return;
+        _page = page;
+        _margins = margins;
+        Relayout();
+    }
+
+    private double TextWidth => Math.Max(MinimumTextArea, _page.Width - _margins.Left - _margins.Right);
+
+    private double TextHeight => Math.Max(MinimumTextArea, _page.Height - _margins.Top - _margins.Bottom);
+
+    private double SheetTop(int page) => page * (_page.Height + PageGap);
 
     /// <summary>Shows these paragraphs. The caret and selection stay where they were, as far as the new text allows.</summary>
     public void SetItems(IReadOnlyList<ParagraphItem> items)
@@ -299,26 +336,23 @@ public sealed class DocumentEditor : Control
     {
         var rect = CaretRectangle;
         if (double.IsNaN(_desiredX)) _desiredX = rect.X;
-        var block = _blocks[_caret.Paragraph];
-        var line = block.Layout!.GetLineIndexFromCharacterIndex(_caret.Offset, false);
-        double y;
-        if (direction < 0)
+        var paragraph = _caret.Paragraph;
+        var line = _blocks[paragraph].Layout!.GetLineIndexFromCharacterIndex(_caret.Offset, false) + direction;
+        if (line < 0)
         {
-            if (line > 0) y = rect.Top - 1;
-            else if (_caret.Paragraph == 0) return default;
-            else
-            {
-                var previous = _blocks[_caret.Paragraph - 1];
-                y = previous.TextTop + previous.Layout!.Height - 1;
-            }
+            if (paragraph == 0) return default;
+            line = _blocks[--paragraph].Layout!.TextLines.Count - 1;
         }
-        else
+        else if (line >= _blocks[paragraph].Layout!.TextLines.Count)
         {
-            if (line < block.Layout.TextLines.Count - 1) y = rect.Bottom + 1;
-            else if (_caret.Paragraph == _blocks.Count - 1) return new DocumentPosition(_caret.Paragraph, LengthOf(_caret.Paragraph));
-            else y = _blocks[_caret.Paragraph + 1].TextTop + 1;
+            if (paragraph == _blocks.Count - 1) return new DocumentPosition(paragraph, LengthOf(paragraph));
+            paragraph++;
+            line = 0;
         }
-        return HitTest(new Point(_desiredX, y));
+        var block = _blocks[paragraph];
+        var y = 0.0;
+        for (var i = 0; i < line; i++) y += block.LineHeights[i];
+        return HitIn(paragraph, _desiredX, y + 1);
     }
 
     private DocumentPosition LineEdge(bool atStart)
@@ -345,7 +379,7 @@ public sealed class DocumentEditor : Control
             scroll.Offset = new Vector(scroll.Offset.X, Math.Clamp(scroll.Offset.Y + (direction * distance), 0, most));
         }
         if (y < 0) return default;
-        if (y > _height) return new DocumentPosition(_blocks.Count - 1, LengthOf(_blocks.Count - 1));
+        if (y > SheetTop(_pageCount - 1) + _page.Height) return new DocumentPosition(_blocks.Count - 1, LengthOf(_blocks.Count - 1));
         return HitTest(new Point(_desiredX, y));
     }
 
@@ -417,30 +451,34 @@ public sealed class DocumentEditor : Control
 
     // ---- Layout ----
 
+    // The sheet is a fixed size, so line and page breaks don't move when the window is resized.
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : DefaultWidth;
-        if (!width.Equals(_width))
-        {
-            _width = width;
-            foreach (var block in _blocks) block.Layout = null;
-            _dirty = true;
-        }
         EnsureLayout();
-        return new Size(_width, _height);
+        return new Size(_page.Width, SheetTop(_pageCount - 1) + _page.Height);
     }
 
     private void EnsureLayout()
     {
         if (!_dirty) return;
-        var y = 0.0;
+        var pageBlocks = new List<PageBlock>(_blocks.Count);
         foreach (var block in _blocks)
         {
             if (block.Layout is null) Build(block);
-            block.Top = y;
-            y += block.Height;
+            pageBlocks.Add(new PageBlock(block.LineHeights, ParagraphSpacing, block.Item.HasPageBreak));
         }
-        _height = y;
+        var flowed = Paginator.Flow(pageBlocks, TextHeight);
+        _pageCount = 1;
+        for (var i = 0; i < _blocks.Count; i++)
+        {
+            var segments = _blocks[i].Segments;
+            segments.Clear();
+            foreach (var part in flowed[i])
+            {
+                segments.Add(new Segment(part.Page, part.FirstLine, part.LineCount, part.Offset, SheetTop(part.Page) + _margins.Top + part.Top, part.Height));
+                _pageCount = Math.Max(_pageCount, part.Page + 1);
+            }
+        }
         _dirty = false;
     }
 
@@ -448,15 +486,17 @@ public sealed class DocumentEditor : Control
     {
         var item = block.Item;
         var left = item.Indent.Left + (item.HasMarker ? item.MarkerWidth : 0);
-        block.TextLeft = left;
-        block.BreakHeight = item.HasPageBreak ? PageBreakHeight : 0;
-        var layout = CreateLayout(item, Math.Max(20, _width - left));
+        block.TextLeft = _margins.Left + left;
+        var layout = CreateLayout(item, Math.Max(MinimumTextArea, TextWidth - left));
         block.Layout = layout;
         block.Marker = item.HasMarker
             ? new TextLayout(item.Marker, new Typeface(item.Font ?? FontFamily, item.Style, item.Weight), item.Size, item.TextBrush ?? Foreground,
                 TextAlignment.Right, TextWrapping.NoWrap, maxWidth: Math.Max(1, item.MarkerWidth - MarkerGap))
             : null;
-        block.Height = block.BreakHeight + Math.Max(layout.Height, item.Size * LineHeightFactor) + ParagraphSpacing;
+        var heights = layout.TextLines.Select(line => line.Height).ToArray();
+        // An empty or very small line still takes up the room of one line of the paragraph's size.
+        heights[^1] += Math.Max(0, (item.Size * LineHeightFactor) - heights.Sum());
+        block.LineHeights = heights;
     }
 
     private TextLayout CreateLayout(ParagraphItem item, double width)
@@ -525,8 +565,17 @@ public sealed class DocumentEditor : Control
         EnsureLayout();
         if (_blocks.Count == 0) return default;
         var block = _blocks[Math.Clamp(position.Paragraph, 0, _blocks.Count - 1)];
-        var rect = block.Layout!.HitTestTextPosition(Math.Clamp(position.Offset, 0, block.Item.Text.Length));
-        return new Rect(block.TextLeft + rect.X, block.TextTop + rect.Y, 0, rect.Height > 0 ? rect.Height : block.Item.Size * LineHeightFactor);
+        var offset = Math.Clamp(position.Offset, 0, block.Item.Text.Length);
+        var rect = block.Layout!.HitTestTextPosition(offset);
+        var segment = SegmentOfLine(block, block.Layout.GetLineIndexFromCharacterIndex(offset, false));
+        return new Rect(block.TextLeft + rect.X, segment.Top + rect.Y - segment.Offset, 0, rect.Height > 0 ? rect.Height : block.Item.Size * LineHeightFactor);
+    }
+
+    private static Segment SegmentOfLine(Block block, int line)
+    {
+        foreach (var segment in block.Segments)
+            if (line < segment.FirstLine + segment.LineCount) return segment;
+        return block.Segments[^1];
     }
 
     /// <summary>The place in the text nearest a point in this control's coordinates.</summary>
@@ -535,8 +584,22 @@ public sealed class DocumentEditor : Control
         EnsureLayout();
         if (_blocks.Count == 0) return default;
         var index = BlockAt(point.Y);
+        // A point on a later sheet than the paragraph ends on belongs to the paragraph that starts there.
+        if (index + 1 < _blocks.Count && point.Y >= SheetTop(_blocks[index].Segments[^1].Page + 1)
+            && point.Y >= SheetTop(_blocks[index + 1].Segments[0].Page)) index++;
+        var segments = _blocks[index].Segments;
+        var at = 0;
+        while (at + 1 < segments.Count && (point.Y >= segments[at + 1].Top || point.Y >= SheetTop(segments[at].Page + 1))) at++;
+        var segment = segments[at];
+        var y = segment.Offset + Math.Clamp(point.Y - segment.Top, 0, Math.Max(0, segment.Height - 1));
+        return HitIn(index, point.X, y);
+    }
+
+    /// <summary>The place nearest a point given across this control and down a paragraph's own layout.</summary>
+    private DocumentPosition HitIn(int index, double x, double y)
+    {
         var block = _blocks[index];
-        var local = new Point(point.X - block.TextLeft, Math.Clamp(point.Y - block.TextTop, 0, Math.Max(0, block.Layout!.Height - 1)));
+        var local = new Point(x - block.TextLeft, Math.Clamp(y, 0, Math.Max(0, block.Layout!.Height - 1)));
         var hit = block.Layout.HitTestPoint(local).CharacterHit;
         return new DocumentPosition(index, Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, 0, block.Item.Text.Length));
     }
@@ -558,28 +621,50 @@ public sealed class DocumentEditor : Control
     public override void Render(DrawingContext context)
     {
         EnsureLayout();
-        // A fill, so that clicks anywhere on the page land here.
-        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         var (top, bottom) = VisibleRange();
+        DrawSheets(context, top, bottom);
+        // A fill, so that clicks anywhere, between the sheets too, land here.
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         var selection = SelectionBrush;
         for (var i = 0; i < _blocks.Count; i++)
         {
             var block = _blocks[i];
-            if (block.Top + block.Height < top) continue;
+            if (block.Bottom < top) continue;
             if (block.Top > bottom) break;
             if (block.Item.HasPageBreak) DrawPageBreak(context, block);
-            block.Marker?.Draw(context, new Point(block.Item.Indent.Left, block.TextTop));
-            block.Layout!.Draw(context, new Point(block.TextLeft, block.TextTop));
-            if (selection is not null && HasSelection && i >= Start.Paragraph && i <= End.Paragraph)
+            foreach (var segment in block.Segments)
             {
-                using (context.PushOpacity(SelectionOpacity))
-                    foreach (var rect in SelectionRectangles(i, block)) context.FillRectangle(selection, rect);
+                // The whole paragraph is drawn for each sheet it is on, showing only that sheet's lines.
+                var origin = segment.Top - segment.Offset;
+                using (context.PushClip(new Rect(0, segment.Top, _page.Width, segment.Height)))
+                {
+                    if (segment.FirstLine == 0) block.Marker?.Draw(context, new Point(_margins.Left + block.Item.Indent.Left, origin));
+                    block.Layout!.Draw(context, new Point(block.TextLeft, origin));
+                    if (selection is not null && HasSelection && i >= Start.Paragraph && i <= End.Paragraph)
+                    {
+                        using (context.PushOpacity(SelectionOpacity))
+                            foreach (var rect in SelectionRectangles(i, block)) context.FillRectangle(selection, rect.Translate(new Vector(block.TextLeft, origin)));
+                    }
+                }
             }
         }
         if (!HasSelection && IsFocused && _caretOn && _blocks.Count > 0)
         {
             var caret = CaretRectangle;
             context.FillRectangle(Foreground ?? Brushes.Black, new Rect(caret.X, caret.Y, 1, caret.Height));
+        }
+    }
+
+    private void DrawSheets(DrawingContext context, double top, double bottom)
+    {
+        var paper = Resource("Surface", Brushes.White);
+        var edge = new Pen(Resource("Outline", Brushes.Gray), 1);
+        for (var page = 0; page < _pageCount; page++)
+        {
+            var y = SheetTop(page);
+            if (y + _page.Height < top) continue;
+            if (y > bottom) break;
+            context.DrawRectangle(paper, edge, new Rect(0.5, y + 0.5, Math.Max(0, _page.Width - 1), _page.Height - 1), 4, 4);
         }
     }
 
@@ -593,28 +678,24 @@ public sealed class DocumentEditor : Control
     {
         var from = index == Start.Paragraph ? Start.Offset : 0;
         var to = index == End.Paragraph ? End.Offset : block.Item.Text.Length;
-        var origin = new Vector(block.TextLeft, block.TextTop);
         if (to > from)
-            foreach (var rect in block.Layout!.HitTestTextRange(from, to - from)) yield return rect.Translate(origin);
+            foreach (var rect in block.Layout!.HitTestTextRange(from, to - from)) yield return rect;
         // The paragraph's end is selected too when the selection goes on into the next one.
         if (index < End.Paragraph)
         {
             var end = block.Layout!.HitTestTextPosition(block.Item.Text.Length);
-            yield return new Rect(origin.X + end.X, origin.Y + end.Y, MarkMarkWidth, end.Height > 0 ? end.Height : block.Item.Size * LineHeightFactor);
+            yield return new Rect(end.X, end.Y, MarkMarkWidth, end.Height > 0 ? end.Height : block.Item.Size * LineHeightFactor);
         }
     }
 
+    /// <summary>Marks a page break you added, in the top margin of the sheet it starts, where there is room.</summary>
     private void DrawPageBreak(DrawingContext context, Block block)
     {
-        var rule = Resource("Outline", Brushes.Gray);
         var ink = Resource("OnSurfaceVariant", Brushes.Gray);
         _breakLabel ??= new TextLayout("Page break", new Typeface(FontFamily), 12, ink, TextAlignment.Left, TextWrapping.NoWrap);
-        var middle = block.Top + (PageBreakHeight / 2);
-        var labelLeft = (_width - _breakLabel.Width) / 2;
-        var pen = new Pen(rule, 1);
-        context.DrawLine(pen, new Point(0, middle), new Point(Math.Max(0, labelLeft - MarkerGap), middle));
-        context.DrawLine(pen, new Point(labelLeft + _breakLabel.Width + MarkerGap, middle), new Point(_width, middle));
-        _breakLabel.Draw(context, new Point(labelLeft, middle - (_breakLabel.Height / 2)));
+        if (_margins.Top < _breakLabel.Height) return;
+        var sheet = SheetTop(block.Segments[0].Page);
+        _breakLabel.Draw(context, new Point((_page.Width - _breakLabel.Width) / 2, sheet + ((_margins.Top - _breakLabel.Height) / 2)));
     }
 
     private IBrush Resource(string key, IBrush fallback) =>

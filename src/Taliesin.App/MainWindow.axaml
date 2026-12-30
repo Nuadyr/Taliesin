@@ -182,10 +182,9 @@
                  Foreground="{DynamicResource OnSurfaceVariant}" />
     </DockPanel>
     <LayoutTransformControl x:Name="ZoomHost">
-    <Border x:Name="PageBorder" Margin="16" MaxWidth="816" Padding="48" CornerRadius="4" BorderThickness="1"
-            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource OutlineVariant}">
-      <ScrollViewer x:Name="DocumentScroll">
-        <local:DocumentEditor x:Name="Editor" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" AutomationProperties.HelpText="Tab types a tab. Press F6 to move to the ribbon." />
+    <Border x:Name="PageBorder" Margin="16" MaxWidth="816">
+      <ScrollViewer x:Name="DocumentScroll" HorizontalScrollBarVisibility="Auto">
+        <local:DocumentEditor x:Name="Editor" HorizontalAlignment="Center" VerticalAlignment="Top" Foreground="{DynamicResource OnSurface}" Cursor="IBeam" AutomationProperties.Name="Document" AutomationProperties.HelpText="Tab types a tab. Press F6 to move to the ribbon." />
       </ScrollViewer>
     </Border>
     </LayoutTransformControl>

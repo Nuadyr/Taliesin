@@ -502,6 +502,19 @@ restored.SetParagraphText(0, "Changed");
 restoredHistory.Record(coalesce: false);
 Check(restoredHistory.Undo() && restored.IsDirty, "undoing back to restored text still counts as unsaved");
 
+// ---- Pages of a fixed height ----
+static PageBlock Lines(int count, bool breakBefore = false) => new(Enumerable.Repeat(10.0, count).ToArray(), 5, breakBefore);
+var flowed = Paginator.Flow([Lines(3), Lines(4)], 50);
+Check(flowed[0].Single() == new PageSegment(0, 0, 3, 0, 0, 30), "a short paragraph stays on the first page");
+Check(flowed[1].SequenceEqual([new PageSegment(0, 0, 1, 0, 35, 10), new PageSegment(1, 1, 3, 10, 0, 30)]), "a paragraph runs over onto the next page");
+Check(Paginator.Flow([Lines(5)], 50)[0].Single().Page == 0, "lines that exactly fill a page stay on it");
+Check(Paginator.Flow([Lines(1), Lines(1, true)], 50)[1].Single() == new PageSegment(1, 0, 1, 0, 0, 10), "a page break starts a new page");
+Check(Paginator.Flow([Lines(1, true)], 50)[0].Single().Page == 0, "a break before the first paragraph adds no blank page");
+Check(Paginator.Flow([Lines(5), Lines(1, true)], 50)[1].Single().Page == 1, "a break after a full page adds only one page");
+Check(Paginator.Flow([Lines(5), Lines(1)], 50)[1].Single() == new PageSegment(1, 0, 1, 0, 0, 10), "a full page sends the next paragraph on with no gap above it");
+Check(Paginator.Flow([Lines(12)], 50)[0].Select(s => (s.Page, s.LineCount)).SequenceEqual([(0, 5), (1, 5), (2, 2)]), "a long paragraph covers several pages");
+Check(Paginator.Flow([new PageBlock([80, 80], 0, false)], 50)[0].Select(s => s.Page).SequenceEqual([0, 1]), "a line taller than the page gets its own");
+
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");
 

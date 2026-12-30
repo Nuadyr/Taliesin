@@ -115,8 +115,8 @@ Anything Taliesin can't edit yet, such as pictures, tables and headers, is left 
 
 ## Writing
 
-- The page is one continuous surface, so you can select, copy, delete and type over text that runs across paragraphs. Enter starts a new paragraph. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
-- Ctrl+Enter starts a new page. It shows as a line marked "Page break". Backspace at the start of that paragraph takes the break away again.
+- Text is laid out on separate pages of the paper size and margins you chose, and flows from one page to the next. You can still select, copy, delete and type over text that runs across paragraphs and pages. Enter starts a new paragraph. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
+- Ctrl+Enter starts a new page. The new page is marked "Page break" in its top margin. Backspace at the start of that paragraph takes the break away again.
 - Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour. At the start of a list item, Backspace takes it out of the list first.
 - Cut, copy and paste are Ctrl+X, Ctrl+C and Ctrl+V, or Shift+Delete, Ctrl+Insert and Shift+Insert. Pasting text with line breaks makes new paragraphs, however you paste. Right-click for the edit menu.
 - Select with the mouse by dragging, double-clicking a word or triple-clicking a paragraph, and Shift+click stretches the selection. From the keyboard, hold Shift with any of the movement keys below. Ctrl+A selects everything. Esc or an arrow key lets go.
@@ -186,7 +186,7 @@ The check uses Python 3. If Python isn't installed, saving still works and the s
 ## What isn't supported yet
 
 - Tables, pictures, headers, footers and page numbers can't be edited. They are kept in the file but not shown.
-- The page is shown as one continuous sheet. A page break you add with Ctrl+Enter is marked with a line. Page breaks made in other programs are kept in the file but show as line breaks.
+- Where pages end may differ from Word or LibreOffice. Page breaks made in other programs are kept in the file but show as line breaks.
 - Typing with an input method (for Chinese, Japanese or Korean, say) hasn't been tested. Composed text may show in the input method's own window instead of on the page.
 - Selected text can't be dragged to move it. Cut and paste it instead.
 - A paragraph holding a picture or a section break can't be joined to another.
