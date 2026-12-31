@@ -4,6 +4,8 @@
   <Application.Resources>
     <ResourceDictionary>
       <x:String x:Key="AppName">Taliesin</x:String>
+      <CornerRadius x:Key="PillRadius">20</CornerRadius>
+      <CornerRadius x:Key="PillInnerRadius">18</CornerRadius>
       <FontFamily x:Key="TitleFont">Noto Serif, DejaVu Serif, Liberation Serif</FontFamily>
       <StreamGeometry x:Key="IconOpen">M3 7V18A2 2 0 0 0 5 20H19A2 2 0 0 0 21 18V9A2 2 0 0 0 19 7H12L10 4H5A2 2 0 0 0 3 6Z</StreamGeometry>
       <StreamGeometry x:Key="IconSave">M12 4V15 M7 10L12 15L17 10 M5 20H19</StreamGeometry>
@@ -78,8 +80,21 @@
     <Style Selector="Button">
       <Setter Property="MinHeight" Value="40" />
       <Setter Property="Padding" Value="24,8" />
-      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="CornerRadius" Value="{DynamicResource PillRadius}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.primary, Button.outlined">
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="{DynamicResource SystemControlFocusVisualPrimaryThickness}"
+                  BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}"
+                  CornerRadius="{DynamicResource PillRadius}">
+            <Border BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
+                    BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
+                    CornerRadius="{DynamicResource PillInnerRadius}" />
+          </Border>
+        </FocusAdornerTemplate>
+      </Setter>
     </Style>
     <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Primary}" />

@@ -515,7 +515,12 @@ Press(PhysicalKey.E); Shot("align-centre");
 Press(PhysicalKey.R); Shot("align-right");
 var bold = Named<Button>("BoldButton");
 window.MouseMove(bold.TranslatePoint(new Point(16, 16), window)!.Value); Shot("hover");
-Caret(0, 0); Press(PhysicalKey.A); Shot("select-all");
+// Move off the button, so its tooltip and hover look don't carry into later screenshots.
+window.MouseMove(new Point());
+Caret(0, 0); Press(PhysicalKey.A);
+// The word count updates on a short delay.
+Thread.Sleep(TimeSpan.FromMilliseconds(500));
+Shot("select-all");
 Caret(0, 0); Press(PhysicalKey.F); Shot("find");
 Press(PhysicalKey.Escape, RawInputModifiers.None);
 Caret(0, 0); Press(PhysicalKey.H); Shot("replace");

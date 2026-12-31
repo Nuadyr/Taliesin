@@ -641,7 +641,7 @@ public sealed class DocumentEditor : Control
                 var origin = segment.Top - segment.Offset;
                 using (context.PushClip(new Rect(0, segment.Top, _page.Width, segment.Height)))
                 {
-                    if (segment.FirstLine == 0) block.Marker?.Draw(context, new Point(_margins.Left + block.Item.Indent.Left, origin));
+                    if (segment.FirstLine == 0) block.Marker?.Draw(context, new Point(_margins.Left + block.Item.Indent.Left + block.Layout!.TextLines[0].Start, origin));
                     block.Layout!.Draw(context, new Point(block.TextLeft, origin));
                     if (selection is not null && HasSelection && i >= Start.Paragraph && i <= End.Paragraph)
                     {

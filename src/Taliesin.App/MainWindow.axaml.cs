@@ -99,6 +99,8 @@ public partial class MainWindow : Window
         Editor.SetItems([]);
         BuildFormatBar();
         ShowParagraphs();
+        // Start at the top, not wherever the last document was scrolled to.
+        DocumentScroll.Offset = default;
         FormatBar.IsEnabled = true;
         FindButton.IsEnabled = true;
         SaveButton.IsEnabled = true;

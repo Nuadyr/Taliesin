@@ -159,7 +159,7 @@ public partial class MainWindow
         if (_document is null) return;
         var targets = FormatTargets();
         foreach (var t in targets) _document.SetAlignment(t.Index, align);
-        AfterFormatting(targets, $"Aligned {(align == "both" ? "justified" : align)}.");
+        AfterFormatting(targets, $"Aligned {align switch { "both" => "justified", "center" => "centre", _ => align }}.");
     }
 
     // ---- Paragraph styles, fonts, colours ----
@@ -354,6 +354,7 @@ public partial class MainWindow
         try
         {
             MarkStyle(format.StyleId);
+            MarkAlignment(format.Align);
             FontBox.SelectedItem = Pick(FontBox, format.Font);
             ColourBox.SelectedItem = Pick(ColourBox, format.Colour);
             // The bar under the "A" shows the colour in use; automatic or mixed follows the theme.
@@ -363,6 +364,18 @@ public partial class MainWindow
         finally
         {
             _syncingBar = false;
+        }
+    }
+
+    /// <summary>Highlights the paragraph's alignment button, and says so to screen readers.</summary>
+    private void MarkAlignment(string align)
+    {
+        var active = align switch { "center" => CenterButton, "right" => RightButton, "both" => JustifyButton, _ => LeftButton };
+        foreach (var (button, name) in new[] { (LeftButton, "Align left"), (CenterButton, "Centre"), (RightButton, "Align right"), (JustifyButton, "Justify") })
+        {
+            var current = button == active;
+            button.Classes.Set("current", current);
+            AutomationProperties.SetName(button, current ? $"{name}, current" : name);
         }
     }
 

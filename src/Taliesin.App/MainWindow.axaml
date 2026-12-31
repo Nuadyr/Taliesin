@@ -161,13 +161,13 @@
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <StackPanel Spacing="2">
             <TextBlock Text="Find" FontSize="{DynamicResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
-            <TextBox x:Name="FindBox" Width="200" AutomationProperties.Name="Find" />
+            <TextBox x:Name="FindBox" Classes="find" AutomationProperties.Name="Find" />
           </StackPanel>
           <StackPanel Spacing="2">
             <TextBlock Text="Replace with" FontSize="{DynamicResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
-            <TextBox x:Name="ReplaceBox" Width="200" AutomationProperties.Name="Replace with" />
+            <TextBox x:Name="ReplaceBox" Classes="find" AutomationProperties.Name="Replace with" />
           </StackPanel>
-          <CheckBox x:Name="MatchCase" Content="Match case" VerticalAlignment="Bottom" />
+          <CheckBox x:Name="MatchCase" Classes="find" Content="Match case" VerticalAlignment="Bottom" />
           <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindPrevious" Content="Previous" />
           <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindNext" Content="Next" />
           <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnReplace" Content="Replace" />
