@@ -89,7 +89,7 @@ sh build.sh
 
 The shortcuts are the ones Microsoft Word uses. Where Word has none for something, such as the numbered list or version history, Taliesin uses Google Docs'. Hover over a button to see its shortcut.
 
-Anything Taliesin can't edit yet, such as pictures, tables and headers, is left exactly as it was when you save.
+Taliesin keeps content it can't edit yet, such as pictures, table layouts and headers, when you save. See [Feature requests and current state](#feature-requests-and-current-state).
 
 ## Handy extras
 
@@ -183,10 +183,84 @@ When you save, Taliesin writes the file beside the original and checks it before
 
 The check uses Python 3. If Python isn't installed, saving still works and the status bar tells you the file wasn't checked.
 
-## What isn't supported yet
+## Feature requests and current state
 
-- Tables, pictures, headers, footers and page numbers can't be edited. They are kept in the file but not shown.
-- Where pages end may differ from Word or LibreOffice. Page breaks made in other programs are kept in the file but show as line breaks.
-- Typing with an input method (for Chinese, Japanese or Korean, say) hasn't been tested. Composed text may show in the input method's own window instead of on the page.
-- Selected text can't be dragged to move it. Cut and paste it instead.
-- A paragraph holding a picture or a section break can't be joined to another.
+These are requests, not promises. Each one says what is wanted, then what Taliesin does today.
+
+### Table editing
+
+**Feature request:** Insert and edit tables, including merging cells, splitting cells and formulas.
+
+**Current state:** Tables cannot be edited as tables. Their structure is not drawn, but text in cells appears as ordinary paragraphs, which can be edited. The table itself is kept in the file on save.
+
+### Picture editing
+
+**Feature request:** Insert, view and edit pictures, and join paragraphs that hold them.
+
+**Current state:** Pictures are not shown or editable. They are kept in the file on save. A paragraph holding a picture cannot be joined onto the paragraph above it. A text-only paragraph below it can still be joined onto it.
+
+### Headers and footers
+
+**Feature request:** View and edit headers, footers and page numbers.
+
+**Current state:** They are not shown or editable. They are kept in the file on save.
+
+### Exact pagination
+
+**Feature request:** Break pages where Word and LibreOffice do, and show imported page breaks as page breaks.
+
+**Current state:** Page ends may differ from Word or LibreOffice. Manual page breaks stored as break characters show as line breaks. The "page break before" paragraph setting is shown as a new page.
+
+### Section-break joining
+
+**Feature request:** Join paragraphs on either side of a section break safely, without changing the layout of either section unexpectedly.
+
+**Current state:** Simple text paragraphs can be joined, and the section break moves to the joined paragraph. Other content in the lower paragraph, such as a picture, still blocks the join. How joins across sections look in Word has not been checked.
+
+### Drag-to-move text
+
+**Feature request:** Drag selected text to move it.
+
+**Current state:** Not supported. Use cut and paste. Dragging a `.docx` file onto the window to open it does work.
+
+### Broad horizontal slice
+
+**Feature request:** Deliver a basic, working version of many word processor features from end to end, before deepening each one.
+
+**Current state:** The focus so far is text: typing, character and paragraph formatting, lists, page setup, find and replace, version history and recovery. Tables, pictures and most other object types have no editing support.
+
+### Unified command layer
+
+**Feature request:** Route keyboard shortcuts, ribbon buttons and menus through one shared set of commands.
+
+**Current state:** There is no shared command layer. Shortcuts and buttons are wired up separately in the main window code.
+
+### GPU rendering
+
+**Feature request:** Draw the document using the graphics processor.
+
+**Current state:** The app uses the default rendering of its interface toolkit, Avalonia. This can use the graphics processor where one is available. Taliesin does not configure or test this.
+
+### Cached paragraph layout
+
+**Feature request:** Cache each paragraph's layout so edits stay fast. The target is about 1.4 ms to reflow a 188-page document.
+
+**Current state:** Partly in place. Typing within a paragraph lays out only that paragraph again, then shares all paragraphs out over pages. Actions such as splitting or joining paragraphs lay out the whole document again. The 1.4 ms target has not been measured.
+
+### Input method editor (IME) support
+
+**Feature request:** Support composing text, such as Chinese, Japanese or Korean, directly on the page.
+
+**Current state:** Partly in place. Text committed by an input method can be received. Text still being composed is not drawn on the page. This has not been tested with a real input method.
+
+### Complex layouts and mixed page numbering
+
+**Feature request:** Keep complex layouts and mixed page numbering from drifting compared with Word and LibreOffice.
+
+**Current state:** Not supported. Pages use the paper size and margins of the final section only. Columns and page numbers are not shown, so layouts can drift.
+
+### Full ribbon
+
+**Feature request:** Offer tables (merge, split and formulas), pictures, shapes, headers and footers, table of contents (TOC), footnotes, citations, mail merge and find and replace with regular expressions (regex). Citation styles: American Psychological Association (APA), Modern Language Association (MLA), Chicago and Institute of Electrical and Electronics Engineers (IEEE).
+
+**Current state:** The ribbon has Home and Page layout tabs. Find and replace works, without regular expressions. There are no tools for the other features in this request.
