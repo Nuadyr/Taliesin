@@ -422,6 +422,18 @@ Check(editor.Count == 1 && Text(0) == "N", "typing replaces a whole-document sel
 window.LoadDocument(sample);
 Dispatcher.UIThread.RunJobs();
 
+// Paging through several sheets in the smallest window, where one jump is shorter than the space between two sheets' text.
+var fullHeight = window.Height;
+window.Height = window.MinHeight;
+window.PasteText(string.Join('\n', Enumerable.Range(1, 120).Select(i => $"Line {i}")));
+Dispatcher.UIThread.RunJobs();
+Caret(0, 0);
+for (var presses = 0; editor.Caret.Paragraph < editor.Count - 1 && presses < editor.Count; presses++) Press(PhysicalKey.PageDown, None);
+Check(editor.PageCount > 1 && editor.Caret.Paragraph == editor.Count - 1, "Page Down gets through every sheet in the smallest window");
+window.Height = fullHeight;
+window.LoadDocument(sample);
+Dispatcher.UIThread.RunJobs();
+
 // Version history, with the usual keys for a list.
 var history = window.FindControl<HistoryPanel>("HistoryPanel")!;
 editor.Focus();

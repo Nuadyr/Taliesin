@@ -378,9 +378,12 @@ public sealed class DocumentEditor : Control
             var most = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
             scroll.Offset = new Vector(scroll.Offset.X, Math.Clamp(scroll.Offset.Y + (direction * distance), 0, most));
         }
-        if (y < 0) return default;
-        if (y > SheetTop(_pageCount - 1) + _page.Height) return new DocumentPosition(_blocks.Count - 1, LengthOf(_blocks.Count - 1));
-        return HitTest(new Point(_desiredX, y));
+        // Past the first or last line of text is the start or end of the document, even while still on the sheet.
+        if (y < _blocks[0].Top) return default;
+        if (y > _blocks[^1].Bottom) return new DocumentPosition(_blocks.Count - 1, LengthOf(_blocks.Count - 1));
+        var target = HitTest(new Point(_desiredX, y));
+        // In a very short window a jump can end between two sheets, back on the same line: step one line on instead.
+        return (CaretRect(target).Y - rect.Y) * direction > 0 ? target : Vertical(direction);
     }
 
     private ScrollViewer? ScrollHost => this.FindAncestorOfType<ScrollViewer>();
