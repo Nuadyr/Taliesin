@@ -71,6 +71,7 @@ public partial class MainWindow
         var byWord = (modifiers & KeyModifiers.Control) != 0;
         switch (modifiers, key)
         {
+            case (Shift, Key.F10): ShowMenuAtCaret(); return true;
             case (NoModifier, Key.Enter): SplitAtCaret(); return true;
             case (NoModifier, Key.Tab):
                 if (inList && !Editor.HasSelection && caret.Offset == 0) MoveInList(1);

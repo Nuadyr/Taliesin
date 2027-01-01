@@ -454,6 +454,28 @@ File.WriteAllBytes(stamped, [1, 2, 4]);
 File.SetLastWriteTimeUtc(stamped, writtenAt);
 Check(FileStamp.Read(stamped) != stamp, "a change is seen even with the same size and time");
 
+// ---- Saying why a file won't open ----
+string Why(string file, byte[]? content)
+{
+    var target = Path.Combine(folder, file);
+    if (content is not null) File.WriteAllBytes(target, content);
+    try
+    {
+        DocxPackage.Load(File.ReadAllBytes(target));
+    }
+    catch (Exception error)
+    {
+        return OpenProblem.Describe(target, error);
+    }
+    return string.Empty;
+}
+Check(Why("missing.docx", null).Contains("wasn't found"), "a missing file is named as missing");
+Check(Why("empty.docx", []).Contains("is empty"), "an empty file is named as empty");
+Check(Why("text.docx", "plain text"u8.ToArray()).Contains("isn't a Word"), "a text file is not called a Word document");
+Check(Why("locked.docx", [0xD0, 0xCF, 0x11, 0xE0, 0]).Contains("password protected"), "a protected or old file is named");
+Check(Why("broken.docx", "PK broken"u8.ToArray()).Contains("damaged"), "a damaged file is named as damaged");
+Check(OpenProblem.Describe(folder, new UnauthorizedAccessException()).Contains("is a folder"), "a folder is named as one");
+
 // ---- Crash recovery ----
 var recovery = new RecoveryStore(Path.Combine(folder, "recovery"));
 var id = RecoveryStore.NewId();

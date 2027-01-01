@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -288,6 +289,35 @@ public partial class MainWindow
         return menu;
     }
 
+    /// <summary>The menu last opened from the keyboard.</summary>
+    public MenuFlyout? CaretMenu { get; private set; }
+
+    /// <summary>The Menu key asks for the menu with no pointer position. A right click is left to open it at the pointer.</summary>
+    private void OnDocumentMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (e.TryGetPosition(Editor, out _)) return;
+        ShowMenuAtCaret();
+        e.Handled = true;
+    }
+
+    private void ShowMenuAtCaret()
+    {
+        CaretMenu?.Hide();
+        Editor.BringIntoView(Editor.CaretRectangle);
+        Editor.UpdateLayout();
+        // Measured in window coordinates, so that zoom is allowed for.
+        var origin = Editor.TranslatePoint(default, this) ?? default;
+        var below = Editor.TranslatePoint(Editor.CaretRectangle.BottomLeft, this) ?? origin;
+        // A menu of its own, so that its placement doesn't carry over to the right-click one.
+        CaretMenu = BuildDocumentMenu();
+        CaretMenu.Placement = PlacementMode.AnchorAndGravity;
+        CaretMenu.PlacementAnchor = PopupAnchor.TopLeft;
+        CaretMenu.PlacementGravity = PopupGravity.BottomRight;
+        CaretMenu.HorizontalOffset = below.X - origin.X;
+        CaretMenu.VerticalOffset = below.Y - origin.Y;
+        CaretMenu.ShowAt(Editor);
+    }
+
     // ---- Find and replace ----
 
     private bool MatchCaseOn => MatchCase.IsChecked == true;
@@ -302,7 +332,8 @@ public partial class MainWindow
             if (!picked.Contains('\n') && !picked.Contains('\t')) FindBox.Text = picked;
         }
         FindBar.IsVisible = true;
-        var target = replace ? ReplaceBox : FindBox;
+        // There is nothing to replace until there is something to find.
+        var target = replace && !string.IsNullOrEmpty(FindBox.Text) ? ReplaceBox : FindBox;
         target.Focus();
         target.SelectAll();
     }

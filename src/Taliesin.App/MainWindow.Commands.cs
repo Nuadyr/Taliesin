@@ -99,7 +99,8 @@ public partial class MainWindow
         Wire(ReplaceAllButton, Add("Replace all", CommandScope.Document, () => ReplaceAllMatches()), tip: false);
         var close = Add(new AppCommand("Close the find bar", CommandScope.Document, CloseFind, G(NoModifier, Key.Escape))
         {
-            When = () => FindBar.IsVisible && FocusManager?.GetFocusedElement() is DocumentEditor or TextBox
+            // Anywhere in the find bar (its check box and buttons too), or in the document.
+            When = () => FindBar.IsVisible && (InDocument || InFindBar)
         });
         Wire(CloseFindButton, close, tip: false);
     }

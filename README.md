@@ -85,6 +85,7 @@ sh build.sh
 - **Start a new document:** press Ctrl+N, or choose New. You get an empty page ready to type on. Taliesin picks A4 or Letter to suit your country. New documents use [Atkinson Hyperlegible Next](src/Taliesin.App/Assets/Fonts/OFL.txt) (SIL Open Font License), which comes with Taliesin. It isn't stored inside the file, so other programs show a substitute unless the font is installed.
 - **Open a document:** press Ctrl+O and choose a `.docx` file. Documents from Word or LibreOffice are edited just like ones you made in Taliesin.
 - **Save:** press Ctrl+S. A new document asks for a name the first time. Ctrl+Shift+S or F12 saves a copy under another name. If another program has changed the file since you opened or saved it, Taliesin asks before writing over it.
+- **Editing menu:** right-click, or press Shift+F10 or the Menu key.
 - **Close:** press Ctrl+W or Ctrl+Q. If there are unsaved changes, Taliesin asks first.
 
 The shortcuts are the ones Microsoft Word uses. Where Word has none for something, such as the numbered list or version history, Taliesin uses Google Docs'. Hover over a button to see its shortcut.

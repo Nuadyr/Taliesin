@@ -661,6 +661,48 @@ Check(SaveShared("Secondary") && !second.HasEdits && FileStamp.Read(shared) != t
 Check(!SaveShared(answer: null), "saving again after that doesn't ask");
 second.Close();
 
+// Keyboard and assistive technology.
+var third = new MainWindow(versions, new RecoveryStore(Path.Combine(data, "recovery-keys")), offerRecovery: false);
+third.Show();
+third.LoadDocument(sample);
+Dispatcher.UIThread.RunJobs();
+T Part<T>(string name) where T : Control => third.FindControl<T>(name)!;
+void Key(PhysicalKey key, RawInputModifiers modifiers)
+{
+    third.KeyPressQwerty(key, modifiers);
+    Dispatcher.UIThread.RunJobs();
+}
+var page = Part<DocumentEditor>("Editor");
+page.Focus();
+
+Key(PhysicalKey.H, Ctrl);
+Check(Part<TextBox>("FindBox").IsFocused, "Ctrl+H starts in Find when there is nothing to find yet");
+Part<CheckBox>("MatchCase").Focus(NavigationMethod.Tab);
+Key(PhysicalKey.Escape, None);
+Check(!Part<Border>("FindBar").IsVisible, "Escape closes the find bar from Match case");
+Part<TextBox>("FindBox").Text = "paragraph";
+Key(PhysicalKey.H, Ctrl);
+Check(Part<TextBox>("ReplaceBox").IsFocused, "Ctrl+H starts in Replace with when Find is filled");
+Key(PhysicalKey.Escape, None);
+
+Key(PhysicalKey.F10, Shift);
+Check(third.CaretMenu is { IsOpen: true, VerticalOffset: > 0 }, "Shift+F10 opens the menu below the caret");
+third.CaretMenu!.Hide();
+page.Focus();
+page.RaiseEvent(new ContextRequestedEventArgs());
+Dispatcher.UIThread.RunJobs();
+Check(third.CaretMenu is { IsOpen: true }, "the Menu key's request opens the menu at the caret");
+third.CaretMenu!.Hide();
+
+var styles = Part<WrapPanel>("StyleGallery");
+Check(styles.Children[3].Bounds.Y == styles.Children[0].Bounds.Y, "the scroll bar leaves room for four styles in a row");
+
+var logo = third.GetVisualDescendants().OfType<Decorative>().Single();
+var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(logo);
+Check(peer.GetName() == string.Empty && peer.GetClassName() == string.Empty && peer.GetChildren().Count == 0, "the logo is not offered to assistive technology");
+Check(Part<ComboBox>("ColourBox").PlaceholderText == "Text colour" && Part<ComboBox>("HighlightBox").PlaceholderText == "Highlight colour", "the colour controls' text has a real name");
+third.Close();
+
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
 
 // Saving checks the file with Python, which finishes on the UI thread's queue, so keep that queue running while waiting.

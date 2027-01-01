@@ -47,6 +47,7 @@ public partial class MainWindow
         "Ctrl+Shift+T reopen the previous file\n" +
         "Ctrl+Shift+M theme: system, light, dark\n" +
         "F11 full screen\n" +
+        "Shift+F10 or the Menu key: editing menu\n" +
         "Ctrl+W close";
 
     private readonly DispatcherTimer _countTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -105,7 +106,7 @@ public partial class MainWindow
             ToolTip.SetTip(item, path);
             item.Click += async (_, _) => await Run("Couldn't open this file", "Check that it is still there.", async () =>
             {
-                if (await ConfirmDiscard()) LoadDocument(path);
+                if (await ConfirmDiscard()) await OpenDocument(path);
             });
             menu.Items.Add(item);
         }
@@ -170,7 +171,7 @@ public partial class MainWindow
             Status.Text = "There is no earlier file to reopen.";
             return;
         }
-        if (await ConfirmDiscard()) LoadDocument(previous);
+        if (await ConfirmDiscard()) await OpenDocument(previous);
     }
 
     private void InsertStamp(string text, string status)
@@ -224,9 +225,9 @@ public partial class MainWindow
     {
         if (!CanDrop || DroppedDocument(e) is not { } path) return;
         e.Handled = true;
-        await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
+        await Run("Couldn't open this file", "Try again.", async () =>
         {
-            if (await ConfirmDiscard()) LoadDocument(path);
+            if (await ConfirmDiscard()) await OpenDocument(path);
         });
     }
 

@@ -54,6 +54,8 @@ public partial class MainWindow : Window
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         Editor.SelectionChanged += OnEditorSelectionChanged;
         SetUpCommands();
+        // Before the flyout is set, so that this sees the Menu key first.
+        Editor.ContextRequested += OnDocumentMenuRequested;
         Editor.ContextFlyout = BuildDocumentMenu();
         SetUpExtras();
     }
@@ -82,6 +84,20 @@ public partial class MainWindow : Window
         {
             if (!_versions.HasHistory(path)) _versions.Add(path, File.ReadAllBytes(path), kind: VersionKind.Original);
         });
+    }
+
+    /// <summary>Opens a file the user asked for, saying what is wrong if it can't be.</summary>
+    private async Task OpenDocument(string path)
+    {
+        try
+        {
+            LoadDocument(path);
+        }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            await ShowDialog(Tone.Danger, "Couldn't open this file", OpenProblem.Describe(path, error), "Close");
+        }
     }
 
     /// <summary>Starts an empty document of the usual paper size for the user's country. It is saved with Save, which asks for a name.</summary>
@@ -161,12 +177,12 @@ public partial class MainWindow : Window
     }
 
     private Task ChooseAndOpen() =>
-        Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
+        Run("Couldn't open this file", "Try again.", async () =>
         {
             if (!await ConfirmDiscard()) return;
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx], SuggestedStartLocation = await StartFolder() });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-            LoadDocument(path);
+            await OpenDocument(path);
         });
 
     public async Task SaveInPlace()
@@ -333,11 +349,7 @@ public partial class MainWindow : Window
         if (_offerRecovery) await Run("Couldn't recover earlier work", "Your earlier work is still kept; try again next time you start.", OfferRecovery);
         // Recovered work wins, so that opening a file never replaces it.
         if (StartupPath is { } path && _document is null)
-            await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", () =>
-            {
-                LoadDocument(Path.GetFullPath(path));
-                return Task.CompletedTask;
-            });
+            await Run("Couldn't open this file", "Check the file's path.", () => OpenDocument(Path.GetFullPath(path)));
     }
 
     // ---- New documents ----

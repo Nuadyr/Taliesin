@@ -12,7 +12,9 @@
           <Path Classes="icon" Data="{StaticResource IconInfo}" />
         </Button>
       <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-        <Image Source="/Assets/taliesin.png" Width="{DynamicResource RibbonTarget}" Height="{DynamicResource RibbonTarget}" />
+        <local:Decorative>
+          <Image Source="/Assets/taliesin.png" Width="{DynamicResource RibbonTarget}" Height="{DynamicResource RibbonTarget}" />
+        </local:Decorative>
         <TextBlock Text="{StaticResource AppName}" FontFamily="{StaticResource TitleFont}" VerticalAlignment="Center"
                    Margin="{DynamicResource RibbonPadding}" FontWeight="SemiBold" Foreground="{DynamicResource OnBrand}" />
         <Button x:Name="NewButton" Classes="flat">
@@ -64,14 +66,14 @@
                   <TextBlock Text="U" TextDecorations="Underline" />
                 </Button>
                 <Grid>
-                  <ComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" />
+                  <ComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" PlaceholderText="Text colour" />
                   <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="A" HorizontalAlignment="Center" />
                     <Border x:Name="ColourBar" Height="3" Background="{DynamicResource OnSurface}" />
                   </StackPanel>
                 </Grid>
                 <Grid>
-                  <ComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" />
+                  <ComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" PlaceholderText="Highlight colour" />
                   <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="ab" HorizontalAlignment="Center" />
                     <Border Height="3" Background="#FFFF00" />
@@ -114,7 +116,7 @@
             </StackPanel>
           </local:RibbonGroup>
           <local:RibbonGroup Header="Styles">
-            <ScrollViewer Width="{DynamicResource RibbonGalleryWidth}" MaxHeight="68" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Width="{DynamicResource RibbonGalleryWidth}" MaxHeight="68" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
               <WrapPanel x:Name="StyleGallery" ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}"
                          AutomationProperties.Name="Paragraph styles" />
             </ScrollViewer>
