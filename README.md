@@ -115,7 +115,7 @@ Taliesin keeps content it can't edit yet, such as pictures, table layouts and he
 
 ## Writing
 
-- Text is laid out on separate pages of the paper size and margins you chose, and flows from one page to the next. You can still select, copy, delete and type over text that runs across paragraphs and pages. Enter starts a new paragraph, and Tab types a tab.
+- Text is laid out on separate pages of the paper size and margins you chose, and flows from one page to the next. You can still select, copy, delete and type over text that runs across paragraphs and pages. Enter starts a new paragraph. Ctrl+Enter breaks the line without starting a new paragraph, and Tab types a tab.
 - A paragraph set in the file to start a new page is marked "Page break" in its top margin. Backspace at the start of that paragraph takes the break away.
 - Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour. At the start of a list item, Backspace takes it out of the list first.
 - Cut, copy and paste are Ctrl+X, Ctrl+C and Ctrl+V, or Shift+Delete, Ctrl+Insert and Shift+Insert. Pasting text with line breaks makes new paragraphs, however you paste. Right-click for the edit menu.

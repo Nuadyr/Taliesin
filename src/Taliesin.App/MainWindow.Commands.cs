@@ -144,6 +144,7 @@ public partial class MainWindow
             G(Ctrl, Key.V), G(CtrlShift, Key.V), G(Shift, Key.Insert));
         var selectAll = Add("Select all", CommandScope.Body, SelectAllText, G(Ctrl, Key.A));
         _editMenu = [undo, redo, cut, copy, paste, selectAll];
+        Add("Line break", CommandScope.Text, () => ReplaceSelection("\n", literal: true), G(Ctrl, Key.Enter));
         Add("Insert today's date", CommandScope.Text, () => InsertStamp(DateTime.Now.ToString("d MMMM yyyy"), "Inserted today's date."), G(AltShift, Key.D));
         Add("Insert the time", CommandScope.Text, () => InsertStamp(DateTime.Now.ToString("HH:mm"), "Inserted the time."), G(AltShift, Key.T));
     }

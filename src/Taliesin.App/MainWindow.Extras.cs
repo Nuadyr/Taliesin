@@ -37,6 +37,7 @@ public partial class MainWindow
         "Ctrl+Z undo, Ctrl+Y redo\n" +
         "Ctrl+B bold, Ctrl+I italic, Ctrl+U underline\n" +
         "Ctrl+L, E, R, J align left, centre, right, justify\n" +
+        "Ctrl+Enter line break\n" +
         "Ctrl+Alt+Shift+H version history\n" +
         "F6 moves between the document and the ribbon\n" +
         "Ctrl+Shift+O recent files\n" +

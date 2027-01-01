@@ -240,8 +240,11 @@ window.PasteText("alpha beta\ngamma");
 Dispatcher.UIThread.RunJobs();
 Caret(0, 10);
 Press(PhysicalKey.Enter, Shift);
+Check(editor.Count == 2 && Text(0) == "alpha beta", "Shift+Enter does nothing");
 Press(PhysicalKey.Enter);
-Check(editor.Count == 2 && Text(0) == "alpha beta", "Shift+Enter and Ctrl+Enter do nothing");
+Check(editor.Count == 2 && Text(0) == "alpha beta\n", "Ctrl+Enter breaks the line, not the paragraph");
+Check(editor.CaretRect(Pos(0, 11)).Y > editor.CaretRect(Pos(0, 0)).Y, "the caret goes down to the new line");
+Press(PhysicalKey.Backspace, None);
 Press(PhysicalKey.Tab, None);
 Check(Text(0) == "alpha beta\t" && editor.IsFocused, "Tab types a tab");
 Press(PhysicalKey.Backspace, None);
@@ -452,7 +455,15 @@ void Push(string name)
     Dispatcher.UIThread.RunJobs();
 }
 var findBar = window.FindControl<Border>("FindBar")!;
+// A file of its own, so the buttons start from plain text whatever the checks above left in the sample.
+var commandsPath = Path.Combine(data, "commands.docx");
+var plain = DocxPackage.CreateBlank(true);
+plain.InsertText(0, 0, 0, "Plain words");
+plain.Save(commandsPath);
+window.LoadDocument(commandsPath);
+Dispatcher.UIThread.RunJobs();
 Choose(0, 0, 0, Text(0).Length);
+Check(Item(0).Weight == FontWeight.Normal && Item(0).Align == TextAlignment.Left, "the text starts plain");
 Push("BoldButton");
 Check(Item(0).Weight == FontWeight.Bold, "the Bold button runs the bold command");
 Push("CenterButton");
@@ -470,10 +481,10 @@ while (window.HasEdits && Environment.TickCount64 - saveStarted < 30_000)
     Dispatcher.UIThread.RunJobs();
     Thread.Sleep(10);
 }
-Check(!window.HasEdits, "Ctrl+S saves");
+Check(!window.HasEdits && DocxPackage.Load(commandsPath).Formats()[0].Bold, "Ctrl+S saves");
 Press(PhysicalKey.N);
 Check(window.Title!.StartsWith("Untitled"), "Ctrl+N starts a new document");
-window.LoadDocument(sample);
+window.LoadDocument(commandsPath);
 Push("NewButton");
 Check(window.Title!.StartsWith("Untitled"), "the New button starts a new document");
 window.LoadDocument(sample);
