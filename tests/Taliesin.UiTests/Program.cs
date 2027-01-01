@@ -701,6 +701,92 @@ var logo = third.GetVisualDescendants().OfType<Decorative>().Single();
 var peer = Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(logo);
 Check(peer.GetName() == string.Empty && peer.GetClassName() == string.Empty && peer.GetChildren().Count == 0, "the logo is not offered to assistive technology");
 Check(Part<ComboBox>("ColourBox").PlaceholderText == "Text colour" && Part<ComboBox>("HighlightBox").PlaceholderText == "Highlight colour", "the colour controls' text has a real name");
+// Typing in a drop-down looks through its list. It must not choose anything, or hand the keyboard back to the
+// document, where the next letter would replace the selected text.
+const string Fox = "The quick brown fox.";
+var fontSample = Path.Combine(Directory.CreateTempSubdirectory().FullName, "fonts.docx");
+using (var zip = ZipFile.Open(fontSample, ZipArchiveMode.Create))
+{
+    // The second paragraph names C059, so the Font list holds it whether or not it is installed.
+    var xml = $"""<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>{Fox}</w:t></w:r></w:p><w:p><w:r><w:rPr><w:rFonts w:ascii="C059" w:hAnsi="C059"/></w:rPr><w:t>Another font.</w:t></w:r></w:p></w:body></w:document>""";
+    foreach (var (name, content) in new[] { ("[Content_Types].xml", ContentTypes), ("_rels/.rels", PackageRels), ("word/document.xml", xml) })
+    {
+        using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+        writer.Write(content);
+    }
+}
+third.LoadDocument(fontSample);
+Dispatcher.UIThread.RunJobs();
+
+void Letters(string text)
+{
+    foreach (var letter in text)
+    {
+        // Space is the one character here that a list item would act on as a key.
+        if (letter == ' ') third.KeyPressQwerty(PhysicalKey.Space, None);
+        else third.KeyTextInput(letter.ToString());
+        Dispatcher.UIThread.RunJobs();
+    }
+}
+void SelectBrown()
+{
+    page.Focus();
+    page.Select(Pos(0, Fox.IndexOf("brown")), Pos(0, Fox.IndexOf("brown") + "brown".Length));
+    Dispatcher.UIThread.RunJobs();
+}
+void ClickOn(Control control)
+{
+    var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), third)!.Value;
+    third.MouseDown(at, MouseButton.Left);
+    third.MouseUp(at, MouseButton.Left);
+    Dispatcher.UIThread.RunJobs();
+}
+bool Untouched() => page[0].Text == Fox && !third.HasEdits;
+string? Highlighted() => third.FocusManager?.GetFocusedElement() is ComboBoxItem item
+    ? Avalonia.Automation.AutomationProperties.GetName(item) ?? item.Content?.ToString()
+    : null;
+
+var fonts = Part<ComboBox>("FontBox");
+SelectBrown();
+ClickOn(fonts);
+var shown = fonts.SelectedItem;
+Check(fonts.IsDropDownOpen, "clicking the Font box opens its list");
+Letters("c");
+Check(Untouched() && fonts.IsDropDownOpen && fonts.SelectedItem == shown, "typing a letter in the Font list applies nothing");
+Letters("o");
+Check(Untouched() && fonts.IsDropDownOpen && fonts.SelectedItem == shown, "typing on in the Font list leaves the document alone");
+Key(PhysicalKey.Escape, None);
+Check(!fonts.IsDropDownOpen && Untouched(), "Escape leaves the Font list with nothing changed");
+
+fonts.Focus();
+Letters("c05");
+Check(fonts.IsDropDownOpen && Highlighted() == "C059" && fonts.SelectedItem == shown && Untouched(), "typing in the closed Font box opens the list at the match");
+Key(PhysicalKey.Enter, None);
+Check(!fonts.IsDropDownOpen && Part<TextBlock>("Status").Text == "C059 for the selection." && page[0].Text == Fox && third.HasEdits, "Enter applies the highlighted font");
+
+third.LoadDocument(fontSample);
+Dispatcher.UIThread.RunJobs();
+SelectBrown();
+ClickOn(fonts);
+shown = fonts.SelectedItem;
+// Typed far enough to tell it from the original Atkinson Hyperlegible, where that is installed.
+Letters("atkinson hyperlegible n");
+Check(fonts.IsDropDownOpen && Highlighted() == DocxPackage.DefaultFont && fonts.SelectedItem == shown && Untouched(), "a space while typing is part of the font name");
+ClickOn((Control)third.FocusManager!.GetFocusedElement()!);
+Check(!fonts.IsDropDownOpen && Part<TextBlock>("Status").Text == $"{DocxPackage.DefaultFont} for the selection." && page[0].Text == Fox, "clicking the match applies it");
+third.LoadDocument(fontSample);
+Dispatcher.UIThread.RunJobs();
+
+foreach (var (box, letters, match) in new[] { ("ColourBox", "bla", "Black"), ("HighlightBox", "ye", "Yellow"), ("CharacterStyleBox", "n", "No text style") })
+{
+    var list = Part<ComboBox>(box);
+    SelectBrown();
+    ClickOn(list);
+    Letters(letters);
+    Check(list.IsDropDownOpen && Highlighted() == match && Untouched(), $"typing in {box} only searches it");
+    Key(PhysicalKey.Escape, None);
+}
+third.LoadDocument(sample);
 third.Close();
 
 Console.WriteLine($"UI checks passed. Screenshots: {output}");

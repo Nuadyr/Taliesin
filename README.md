@@ -152,6 +152,8 @@ Character formatting (bold, italic, underline, size, font, colour and highlight)
 
 In a list, Enter adds an item. Enter on an empty item moves out a level, or ends the list from the first level. Press Enter at the end of a heading and the next paragraph is Normal.
 
+In the Font box and the other drop-downs, type the start of a name to jump to it. Typing only searches the list: nothing changes until you click a name or press Enter, and Esc closes the list.
+
 The **Page layout** tab sets paper size (Letter, A4, Legal), orientation and margins.
 
 ## Find and replace

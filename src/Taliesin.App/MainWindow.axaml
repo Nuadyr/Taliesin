@@ -46,7 +46,7 @@
           <local:RibbonGroup Header="Font">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <ComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
+                <local:SearchComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
                           ToolTip.Tip="Font" AutomationProperties.Name="Font" />
                 <Button x:Name="LargerButton" Classes="ribbon" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
@@ -66,20 +66,20 @@
                   <TextBlock Text="U" TextDecorations="Underline" />
                 </Button>
                 <Grid>
-                  <ComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" PlaceholderText="Text colour" />
+                  <local:SearchComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" PlaceholderText="Text colour" />
                   <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="A" HorizontalAlignment="Center" />
                     <Border x:Name="ColourBar" Height="3" Background="{DynamicResource OnSurface}" />
                   </StackPanel>
                 </Grid>
                 <Grid>
-                  <ComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" PlaceholderText="Highlight colour" />
+                  <local:SearchComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" PlaceholderText="Highlight colour" />
                   <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="ab" HorizontalAlignment="Center" />
                     <Border Height="3" Background="#FFFF00" />
                   </StackPanel>
                 </Grid>
-                <ComboBox x:Name="CharacterStyleBox" Width="116" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
+                <local:SearchComboBox x:Name="CharacterStyleBox" Width="116" PlaceholderText="Text style" SelectionChanged="OnCharacterStyleChanged" AutomationProperties.Name="Character style" />
               </WrapPanel>
             </StackPanel>
           </local:RibbonGroup>
@@ -134,25 +134,25 @@
       <TabItem Header="Page layout" Theme="{DynamicResource RibbonTab}">
         <WrapPanel Background="{DynamicResource Surface}">
           <local:RibbonGroup Header="Paper">
-            <ComboBox x:Name="PaperBox" Width="120" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Paper size">
+            <local:SearchComboBox x:Name="PaperBox" Width="120" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Paper size">
               <ComboBoxItem Content="Letter" />
               <ComboBoxItem Content="A4" />
               <ComboBoxItem Content="Legal" />
-            </ComboBox>
+            </local:SearchComboBox>
           </local:RibbonGroup>
           <local:RibbonGroup Header="Orientation">
-            <ComboBox x:Name="OrientationBox" Width="140" SelectionChanged="OnPageChanged" AutomationProperties.Name="Orientation">
+            <local:SearchComboBox x:Name="OrientationBox" Width="140" SelectionChanged="OnPageChanged" AutomationProperties.Name="Orientation">
               <ComboBoxItem Content="Portrait" />
               <ComboBoxItem Content="Landscape" />
-            </ComboBox>
+            </local:SearchComboBox>
           </local:RibbonGroup>
           <local:RibbonGroup Header="Margins">
-            <ComboBox x:Name="MarginBox" Width="170" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Margins">
+            <local:SearchComboBox x:Name="MarginBox" Width="170" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Margins">
               <ComboBoxItem Content="Normal (1 in)" />
               <ComboBoxItem Content="Narrow (0.5 in)" />
               <ComboBoxItem Content="Moderate (0.75 in)" />
               <ComboBoxItem Content="Wide (1.5 in)" />
-            </ComboBox>
+            </local:SearchComboBox>
           </local:RibbonGroup>
         </WrapPanel>
       </TabItem>
