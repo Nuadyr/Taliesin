@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Taliesin.Core;
 
 /// <summary>A copy of unsaved work left behind by a session that is no longer running.</summary>
-public sealed record RecoveryEntry(string Id, string? OriginalPath, string Title, DateTime SavedUtc, int ProcessId, long ProcessStartTicks);
+public sealed record RecoveryEntry(string Id, string? OriginalPath, string Title, DateTime SavedUtc, int ProcessId, long ProcessStartTicks, string? DiskStamp = null);
 
 /// <summary>
 /// Crash recovery. While a document has unsaved edits a running Taliesin keeps a copy of it here, and deletes it on save or when the
@@ -34,9 +34,9 @@ public sealed class RecoveryStore
     private static string Valid(string id) =>
         id.Length > default(int) && id.All(char.IsAsciiLetterOrDigit) ? id : throw new ArgumentException("Not a recovery id.", nameof(id));
 
-    public void Write(string id, string? originalPath, string title, byte[] docx)
+    public void Write(string id, string? originalPath, string title, byte[] docx, string? diskStamp = null)
     {
-        var entry = new RecoveryEntry(id, originalPath, title, DateTime.UtcNow, Environment.ProcessId, StartTicks.Value);
+        var entry = new RecoveryEntry(id, originalPath, title, DateTime.UtcNow, Environment.ProcessId, StartTicks.Value, diskStamp);
         AppData.WriteAtomically(DocumentFile(id), docx);
         AppData.WriteAtomically(MetaFile(id), JsonSerializer.SerializeToUtf8Bytes(entry, Json));
     }

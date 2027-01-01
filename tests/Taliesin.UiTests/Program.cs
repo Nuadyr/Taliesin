@@ -618,6 +618,49 @@ window.LoadDocument(sample);
 editor.Focus();
 Press(PhysicalKey.H, RawInputModifiers.Control | RawInputModifiers.Alt | RawInputModifiers.Shift); Shot("history");
 
+// A file changed by another program is not overwritten without asking. A window of its own keeps this apart from the checks above.
+var shared = Path.Combine(data, "shared.docx");
+File.Copy(sample, shared);
+var second = new MainWindow(versions, new RecoveryStore(Path.Combine(data, "recovery-shared")), offerRecovery: false);
+second.Show();
+second.LoadDocument(shared);
+second.FindControl<DocumentEditor>("Editor")!.Focus();
+second.KeyTextInput("Mine");
+Dispatcher.UIThread.RunJobs();
+var outside = DocxPackage.Load(shared);
+outside.SetParagraphText(1, "Changed elsewhere");
+outside.Save(shared);
+var theirs = FileStamp.Read(shared);
+var question = second.FindControl<IrisDialog>("Dialog")!;
+
+// Saves, answers the question if one is expected, and says whether one appeared.
+bool SaveShared(string? answer)
+{
+    var task = second.SaveInPlace();
+    var asked = false;
+    var started = Environment.TickCount64;
+    while (!task.IsCompleted)
+    {
+        if (question.IsVisible && answer is not null)
+        {
+            asked = true;
+            question.FindControl<Button>(answer)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        }
+        if (Environment.TickCount64 - started > 30_000)
+            throw new InvalidOperationException($"Save never finished. Dialog open: {question.IsVisible}.");
+        Dispatcher.UIThread.RunJobs();
+        Thread.Sleep(10);
+    }
+    task.GetAwaiter().GetResult();
+    return asked;
+}
+
+// "Action" is the dialog's safe first button (Don't save); "Secondary" is Overwrite.
+Check(SaveShared("Action") && second.HasEdits && FileStamp.Read(shared) == theirs, "declining keeps the other program's changes and your edits");
+Check(SaveShared("Secondary") && !second.HasEdits && FileStamp.Read(shared) != theirs, "Overwrite saves over the changed file");
+Check(!SaveShared(answer: null), "saving again after that doesn't ask");
+second.Close();
+
 Console.WriteLine($"UI checks passed. Screenshots: {output}");
 
 // Saving checks the file with Python, which finishes on the UI thread's queue, so keep that queue running while waiting.

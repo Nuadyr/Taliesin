@@ -18,6 +18,8 @@ public partial class MainWindow : Window
     private DocxPackage? _document;
     private const string UnsavedMark = "• ";
     private string? _path;
+    // The content of the file at _path as last opened or saved here. Null when that isn't known.
+    private string? _diskStamp;
     private bool _closeConfirmed;
     private EditHistory? _history;
     private int _lastTyped = NoParagraph;
@@ -70,8 +72,11 @@ public partial class MainWindow : Window
 
     public void LoadDocument(string path)
     {
-        var document = DocxPackage.Load(path);
+        // Read once, so the stamp is of exactly what was opened.
+        var data = File.ReadAllBytes(path);
+        var document = DocxPackage.Load(data);
         Attach(document, path, unsaved: false, $"Opened {Path.GetFileName(path)}. {LeaveHint}");
+        _diskStamp = FileStamp.Of(data);
         // Keep the file as first opened, so there is always a version to go back to.
         Record("keep the original", () =>
         {
@@ -246,7 +251,15 @@ public partial class MainWindow : Window
                     $"These parts changed unexpectedly: {string.Join(", ", changed)}. Your existing file was left as it was and your edits are still open.", "Close");
                 return null;
             }
+            // Last thing before replacing the file, so changes made while it was being checked are seen too.
+            if (path == _path && !await ConfirmOverwrite(path))
+            {
+                Status.Text = "Not saved. The file changed on disk; your edits are still open.";
+                return null;
+            }
+            var written = FileStamp.Read(staging);
             File.Move(staging, path, overwrite: true);
+            _diskStamp = written;
             return result;
         }
         finally
@@ -255,6 +268,23 @@ public partial class MainWindow : Window
             Page.IsEnabled = wasEnabled;
             previous?.Focus();
         }
+    }
+
+    /// <summary>
+    /// Asks before replacing a file that is no longer as Taliesin last opened or saved it, and asks again if it changes
+    /// while the question is open. Returns false to leave the file alone. A file that has gone is simply written.
+    /// </summary>
+    private async Task<bool> ConfirmOverwrite(string path)
+    {
+        var known = _diskStamp;
+        while (FileStamp.Read(path) is { } current && current != known)
+        {
+            if (!await Dialog.AskAsync(Tone.Danger, "File changed on disk",
+                $"\"{Path.GetFileName(path)}\" is not as Taliesin last opened or saved it. Overwriting removes the other changes. To keep both, choose \"Don't save\", then Save as with a new name.",
+                "Don't save", "Overwrite")) return false;
+            known = current;
+        }
+        return true;
     }
 
     private async Task<bool> ConfirmDiscard()
@@ -273,7 +303,14 @@ public partial class MainWindow : Window
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeConfirmed || !HasEdits) return;
+        if (_closeConfirmed) return;
+        // An open question is answered first: closing under it would abandon the save waiting on it.
+        if (Dialog.IsVisible)
+        {
+            e.Cancel = true;
+            return;
+        }
+        if (!HasEdits) return;
         e.Cancel = true;
         if (!await ConfirmDiscard()) return;
         _closeConfirmed = true;
@@ -349,7 +386,7 @@ public partial class MainWindow : Window
     {
         await SaveInPlace();
         // Stop if the save was cancelled or failed, so the name never lands on an older version.
-        if (HasEdits || _path != path) return;
+        if (HasEdits || _path != path || FileStamp.Read(path) != _diskStamp) return;
         _versions.Add(path, File.ReadAllBytes(path), name);
         Status.Text = $"Saved {Path.GetFileName(path)} as \"{name}\".";
     }
@@ -393,7 +430,7 @@ public partial class MainWindow : Window
         }
         try
         {
-            _recovery.Write(_recoveryId, _path, _path is null ? UntitledName : Path.GetFileName(_path), _document.ToBytes());
+            _recovery.Write(_recoveryId, _path, _path is null ? UntitledName : Path.GetFileName(_path), _document.ToBytes(), _diskStamp);
         }
         catch (Exception error)
         {
@@ -439,6 +476,8 @@ public partial class MainWindow : Window
             var recovered = DocxPackage.Load(_recovery.Read(entry.Id));
             var path = entry.OriginalPath is { } original && Directory.Exists(Path.GetDirectoryName(original)) ? original : null;
             Attach(recovered, path, unsaved: true, $"Recovered unsaved work from {saved}. Save to keep it.");
+            // The file as it was when the work was done, not as it is now.
+            _diskStamp = entry.DiskStamp;
             Autosave();
             _recovery.Delete(entry.Id);
             return;

@@ -443,10 +443,22 @@ Check(string.Join("|", diff.Select(d => $"{d.Kind}:{d.Text}")) == "Same:a|Remove
 Check(TextDiff.Compare(["a"], ["a"]).All(d => d.Kind == DiffKind.Same), "identical text has no changes");
 Check(TextDiff.Compare([], ["a"]).Single().Kind == DiffKind.Added && TextDiff.Compare(["a"], []).Single().Kind == DiffKind.Removed, "diff against empty");
 
+// ---- Noticing outside changes ----
+var stamped = Path.Combine(folder, "stamped.bin");
+Check(FileStamp.Read(stamped) is null, "a missing file has no stamp");
+File.WriteAllBytes(stamped, [1, 2, 3]);
+var stamp = FileStamp.Read(stamped);
+Check(stamp == FileStamp.Of([1, 2, 3]), "a file and its bytes have the same stamp");
+var writtenAt = File.GetLastWriteTimeUtc(stamped);
+File.WriteAllBytes(stamped, [1, 2, 4]);
+File.SetLastWriteTimeUtc(stamped, writtenAt);
+Check(FileStamp.Read(stamped) != stamp, "a change is seen even with the same size and time");
+
 // ---- Crash recovery ----
 var recovery = new RecoveryStore(Path.Combine(folder, "recovery"));
 var id = RecoveryStore.NewId();
-recovery.Write(id, "/tmp/x.docx", "x.docx", bytes);
+recovery.Write(id, "/tmp/x.docx", "x.docx", bytes, FileStamp.Of(bytes));
+Check(File.ReadAllText(Path.Combine(folder, "recovery", id + ".json")).Contains(FileStamp.Of(bytes)), "a recovery copy keeps the file's stamp");
 Check(recovery.Abandoned().Count == default, "this session's own copy isn't offered back");
 Check(DocxPackage.Load(recovery.Read(id)).Paragraphs().SequenceEqual(["Hello", ""]), "a recovery copy reads back");
 var stale = RecoveryStore.NewId();
