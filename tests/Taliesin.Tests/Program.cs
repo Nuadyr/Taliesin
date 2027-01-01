@@ -552,6 +552,11 @@ undone.MergeWithPrevious(1);
 undoneHistory.Record(coalesce: false);
 Check(undoneHistory.Undo() && Widths(undone) == "1000,3000" && undone.Paragraphs().SequenceEqual(["A", "B"]), "undo brings the section back");
 
+// ---- The default font of a new document ----
+var fresh = DocxPackage.CreateBlank(true);
+fresh.SetParagraphText(0, "Text");
+Check(fresh.Formats()[0].Font == DocxPackage.DefaultFont && fresh.FontsInUse().SequenceEqual([DocxPackage.DefaultFont]), "a new document uses the default font");
+
 // ---- Pages of a fixed height ----
 static PageBlock Lines(int count, bool breakBefore = false) => new(Enumerable.Repeat(10.0, count).ToArray(), 5, breakBefore);
 var flowed = Paginator.Flow([Lines(3), Lines(4)], 50);

@@ -10,6 +10,9 @@ public sealed partial class DocxPackage
     private const string WordNamespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     private const string RelationshipsNamespace = "http://schemas.openxmlformats.org/package/2006/relationships";
     private const string XmlHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
+    /// <summary>The font new documents are set in. Taliesin ships it, under the SIL Open Font License.</summary>
+    public const string DefaultFont = "Atkinson Hyperlegible Next";
+
     private const int LetterWidth = 12240;
     private const int LetterHeight = 15840;
     private const int A4Width = 11906;
@@ -82,7 +85,7 @@ public sealed partial class DocxPackage
     private static readonly string StylesXml = XmlHeader +
         "<w:styles xmlns:w=\"" + WordNamespace + "\">" +
         "<w:docDefaults>" +
-        "<w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault>" +
+        "<w:rPrDefault><w:rPr><w:rFonts w:ascii=\"" + DefaultFont + "\" w:hAnsi=\"" + DefaultFont + "\" w:eastAsia=\"Calibri\" w:cs=\"Calibri\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault>" +
         "<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault>" +
         "</w:docDefaults>" +
         "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>" +

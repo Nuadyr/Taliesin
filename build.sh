@@ -25,5 +25,6 @@ esac
 dotnet run --project tests/Taliesin.Tests
 dotnet publish src/Taliesin.App -c Release -r "$target" --self-contained \
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+cp src/Taliesin.App/Assets/Fonts/OFL.txt dist/OFL-AtkinsonHyperlegibleNext.txt
 dotnet run --project tests/Taliesin.UiTests -- "$PWD/dist/screenshots"
 echo "Done. Start it with: ./dist/Taliesin"

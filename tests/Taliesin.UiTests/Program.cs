@@ -234,6 +234,15 @@ Save();
 var styledSave = DocxPackage.Load(sample);
 Check(!window.HasEdits && styledSave.Formats()[default].StyleName == "Heading 1" && styledSave.Formats()[1].List?.Text == "1.", "styles and lists are saved with their extra parts");
 
+// New documents use the font that comes with Taliesin, loaded from the app itself.
+window.NewDocument();
+window.PasteText("Readable");
+Dispatcher.UIThread.RunJobs();
+var bundled = Item(0).Font;
+Check(bundled?.Name == DocxPackage.DefaultFont, "a new document is drawn in the default font");
+Check(FontManager.Current.TryGetGlyphTypeface(new Typeface(bundled!), out var glyphs) && glyphs.FamilyName == DocxPackage.DefaultFont,
+    "the bundled font loads");
+
 // Keys and typed input, which follow Word and Google Docs.
 window.NewDocument();
 window.PasteText("alpha beta\ngamma");

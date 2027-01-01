@@ -517,7 +517,7 @@ public sealed class DocumentEditor : Control
     private GenericTextRunProperties Look(TextSpan span, ParagraphItem item)
     {
         var typeface = new Typeface(
-            span.Font.Length > 0 ? new FontFamily(span.Font) : item.Font ?? FontFamily,
+            span.Font.Length > 0 ? DocumentFonts.Family(span.Font) : item.Font ?? FontFamily,
             span.Italic ? FontStyle.Italic : FontStyle.Normal,
             span.Bold ? FontWeight.Bold : FontWeight.Normal);
         var highlight = HighlightColour(span.Highlight);

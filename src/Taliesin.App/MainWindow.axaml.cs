@@ -446,7 +446,9 @@ public partial class MainWindow : Window
     }
 
     private Task ShowAbout() =>
-        ShowDialog(Tone.Brand, "Taliesin", "A word processor for Linux desktop.", "Close");
+        ShowDialog(Tone.Brand, "Taliesin", "A word processor for Linux desktop.\n\n" +
+            "Includes the Atkinson Hyperlegible Next font, copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors, " +
+            "under the SIL Open Font License 1.1 (openfontlicense.org).", "Close");
 
     private async Task ShowDialog(Tone tone, string title, string body, string action)
     {

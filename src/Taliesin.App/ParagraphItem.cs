@@ -33,7 +33,7 @@ public sealed class ParagraphItem(int index, string text, ParagraphFormat format
     public double Size { get; } = format.HalfPoints is { } half ? half * DipsPerHalfPoint : DefaultSize;
 
     /// <summary>The font to draw in, or null to keep the editor's own font (no font set, or the paragraph mixes fonts).</summary>
-    public FontFamily? Font { get; } = string.IsNullOrEmpty(format.Font) ? null : new FontFamily(format.Font);
+    public FontFamily? Font { get; } = string.IsNullOrEmpty(format.Font) ? null : DocumentFonts.Family(format.Font);
 
     /// <summary>The text colour to draw in, or null to keep the theme's own (automatic, or the paragraph mixes colours).</summary>
     public IBrush? TextBrush { get; } = BrushFor(format.Colour);

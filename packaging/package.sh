@@ -19,6 +19,8 @@ mkdir -p release
 root="$work/root"
 install -Dm755 dist/Taliesin "$root/usr/bin/taliesin"
 install -Dm644 packaging/taliesin.desktop "$root/usr/share/applications/taliesin.desktop"
+# The bundled font's licence travels with every copy.
+install -Dm644 src/Taliesin.App/Assets/Fonts/OFL.txt "$root/usr/share/doc/taliesin/OFL-AtkinsonHyperlegibleNext.txt"
 install -Dm644 src/Taliesin.App/Assets/taliesin.png "$root/usr/share/icons/hicolor/512x512/apps/taliesin.png"
 install -Dm644 src/Taliesin.App/Assets/taliesin.svg "$root/usr/share/icons/hicolor/scalable/apps/taliesin.svg"
 

@@ -323,7 +323,7 @@ public partial class MainWindow
             foreach (var style in _document.CharacterStyles()) CharacterStyleBox.Items.Add(new ComboBoxItem { Content = style.Name, Tag = style.Id });
             FontBox.Items.Clear();
             FontBox.Items.Add(new ComboBoxItem { Content = "Default font", Tag = string.Empty });
-            var fonts = InstalledFonts.Value.Concat(_document.FontsInUse()).Distinct(StringComparer.OrdinalIgnoreCase)
+            var fonts = InstalledFonts.Value.Append(DocxPackage.DefaultFont).Concat(_document.FontsInUse()).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.CurrentCultureIgnoreCase);
             foreach (var font in fonts) FontBox.Items.Add(new ComboBoxItem { Content = font, Tag = font });
             if (ColourBox.Items.Count == default)
