@@ -40,7 +40,6 @@ var mergePath = Path.Combine(folder, "merge.docx");
 WriteDocx(mergePath, "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>B</w:t></w:r></w:p><w:p><w:r><w:drawing/></w:r></w:p></w:body></w:document>");
 var merging = DocxPackage.Load(mergePath);
 Check(merging.MergeWithPrevious(0) is null, "first paragraph can't merge");
-Check(merging.MergeWithPrevious(2) is null, "picture paragraph refuses to merge");
 Check(merging.MergeWithPrevious(1) == "A".Length, "merge reports the join position");
 Check(merging.Paragraphs().SequenceEqual(["AB", ""]), "merged text");
 var mergedOut = Path.Combine(folder, "merged.docx");
@@ -501,6 +500,57 @@ var restoredHistory = new EditHistory(restored, startsSaved: false);
 restored.SetParagraphText(0, "Changed");
 restoredHistory.Record(coalesce: false);
 Check(restoredHistory.Undo() && restored.IsDirty, "undoing back to restored text still counts as unsaved");
+
+// ---- Joining across pictures and section breaks ----
+static string Sect(int width, string references = "") => $"<w:sectPr>{references}<w:pgSz w:w=\"{width}\" w:h=\"15840\"/></w:sectPr>";
+static string Para(string text, string section = "") => $"<w:p><w:pPr>{section}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>";
+DocxPackage Sectioned(string body)
+{
+    var path = Path.Combine(folder, $"{Guid.NewGuid():N}.docx");
+    WriteDocx(path, $"<w:document {Ns} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}</w:body></w:document>");
+    return DocxPackage.Load(path);
+}
+string Body(DocxPackage package) => MainXml(Save(package));
+// The page width each section break gives, in document order.
+string Widths(DocxPackage package) => string.Join(",", System.Text.RegularExpressions.Regex.Matches(Body(package), "w:pgSz w:w=\"(\\d+)\"").Select(m => m.Groups[1].Value));
+
+var pictured = Sectioned($"{Para("A")}<w:p><w:r><w:drawing/></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>B</w:t></w:r><w:r><w:drawing/></w:r></w:p>");
+Check(pictured.MergeWithPrevious(1) == 1 && pictured.Paragraphs().SequenceEqual(["AB"]), "a paragraph holding pictures can be joined");
+Check(Body(pictured).Split("<w:drawing").Length == 3 && Body(pictured).Contains("<w:i />"), "joining keeps pictures and formatting");
+
+var linked = Sectioned($"{Para("A")}<w:p><w:bookmarkStart w:id=\"0\" w:name=\"here\"/><w:hyperlink w:anchor=\"here\"><w:r><w:t>link</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id=\"0\"/></w:p>");
+Check(linked.MergeWithPrevious(1) == 1 && linked.Paragraphs().SequenceEqual(["Alink"]) && Body(linked).Contains("<w:hyperlink"), "joining keeps links and bookmarks");
+
+var tabled = Sectioned($"{Para("A")}<w:tbl><w:tr><w:tc>{Para("cell")}</w:tc></w:tr></w:tbl>{Para("B")}");
+Check(tabled.MergeWithPrevious(2) is null && tabled.MergeWithPrevious(1) is null && !tabled.IsDirty, "paragraphs aren't joined across a table's edge");
+
+var within2 = Sectioned($"{Para("A")}{Para("B", Sect(1000))}{Para("C")}{Sect(3000)}");
+Check(within2.MergeWithPrevious(1) == 1 && Widths(within2) == "1000,3000", "a section's last paragraph takes its break with it");
+
+var across = Sectioned($"{Para("A", Sect(1000))}{Para("B")}{Para("C")}{Sect(3000)}");
+Check(across.MergeWithPrevious(1) == 1 && Widths(across) == "1000,3000" && across.GetPage().Width == 3000, "joining across a break leaves both sections' layout");
+Check(across.Paragraphs().SequenceEqual(["AB", "C"]) && Body(across).IndexOf("<w:sectPr", StringComparison.Ordinal) < Body(across).IndexOf(">C<", StringComparison.Ordinal), "the break stays after the joined paragraph");
+
+var middle = Sectioned($"{Para("X")}{Para("A", Sect(1000, "<w:headerReference w:type=\"default\" r:id=\"rId1\"/>"))}{Para("B", Sect(2000, "<w:headerReference w:type=\"default\" r:id=\"rId2\"/><w:footerReference w:type=\"default\" r:id=\"rId3\"/>"))}{Para("C")}{Sect(3000)}");
+Check(middle.MergeWithPrevious(2) == 1 && Widths(middle) == "1000,3000", "emptying a section keeps the layout of the one above");
+Check(Body(middle).Contains("r:id=\"rId1\"") && Body(middle).Split("r:id=\"rId2\"").Length == 2 && Body(middle).IndexOf("rId2", StringComparison.Ordinal) > Body(middle).IndexOf(">C<", StringComparison.Ordinal),
+    "the next section keeps the header it was inheriting");
+
+var ending = Sectioned($"{Para("A", Sect(1000))}{Para("B")}{Sect(3000)}");
+Check(ending.MergeWithPrevious(1) == 1 && Widths(ending) == "1000" && ending.GetPage().Width == 1000, "emptying the last section leaves no blank one behind");
+
+var inheriting = Sectioned($"{Para("A", Sect(1000))}{Para("B")}{Sect(3000, "<w:footerReference w:type=\"default\" r:id=\"rId9\"/>")}");
+inheriting.MergeWithPrevious(1);
+Check(!Body(inheriting).Contains("rId9"), "a removed last section takes its own footer with it");
+
+var spanning = Sectioned($"{Para("alpha")}<w:p><w:r><w:t>beta</w:t></w:r><w:r><w:drawing/></w:r></w:p>");
+Check(spanning.DeleteRange(0, 2, 1, 2) && spanning.Paragraphs().SequenceEqual(["alta"]) && Body(spanning).Contains("<w:drawing"), "deleting into a picture paragraph keeps the picture");
+
+var undone = Sectioned($"{Para("A", Sect(1000))}{Para("B")}{Sect(3000)}");
+var undoneHistory = new EditHistory(undone);
+undone.MergeWithPrevious(1);
+undoneHistory.Record(coalesce: false);
+Check(undoneHistory.Undo() && Widths(undone) == "1000,3000" && undone.Paragraphs().SequenceEqual(["A", "B"]), "undo brings the section back");
 
 // ---- Pages of a fixed height ----
 static PageBlock Lines(int count, bool breakBefore = false) => new(Enumerable.Repeat(10.0, count).ToArray(), 5, breakBefore);

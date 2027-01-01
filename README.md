@@ -195,9 +195,9 @@ These are requests, not promises. Each one says what is wanted, then what Talies
 
 ### Picture editing
 
-**Feature request:** Insert, view and edit pictures, and join paragraphs that hold them.
+**Feature request:** Insert, view and edit pictures.
 
-**Current state:** Pictures are not shown or editable. They are kept in the file on save. A paragraph holding a picture cannot be joined onto the paragraph above it. A text-only paragraph below it can still be joined onto it.
+**Current state:** Pictures are not shown or editable. They are kept in the file on save. Paragraphs that hold them can be joined, and the pictures stay in the joined paragraph.
 
 ### Headers and footers
 
@@ -215,7 +215,7 @@ These are requests, not promises. Each one says what is wanted, then what Talies
 
 **Feature request:** Join paragraphs on either side of a section break safely, without changing the layout of either section unexpectedly.
 
-**Current state:** Simple text paragraphs can be joined, and the section break moves to the joined paragraph. Other content in the lower paragraph, such as a picture, still blocks the join. How joins across sections look in Word has not been checked.
+**Current state:** Paragraphs on either side of a section break can be joined, including ones holding pictures or links. Sections that still have text keep their page setup, and a section left with none is removed. A table or other content between two paragraphs still blocks the join. How joins across sections look in Word has not been checked.
 
 ### Drag-to-move text
 

@@ -147,9 +147,9 @@ public sealed partial class DocxPackage
     }
 
     /// <summary>
-    /// Joins a paragraph onto the one above, keeping every run's formatting.
+    /// Joins a paragraph onto the one above, moving everything it holds (text, pictures, links and the like) with its formatting.
     /// Returns where the join sits in the upper paragraph's text, or null when joining isn't safe
-    /// (first paragraph, a table or other content between them, or non-text content such as pictures).
+    /// (the first paragraph, or a table or other content between the two).
     /// </summary>
     public int? MergeWithPrevious(int index)
     {
@@ -157,18 +157,11 @@ public sealed partial class DocxPackage
         var paragraphs = ParagraphElements();
         var paragraph = paragraphs[index];
         var previous = paragraphs[index - 1];
-        var plain = paragraph.Elements().All(e => e.Name == _w + "pPr" || (e.Name == _w + "r" && e.Elements().All(IsRunText)));
-        if (!plain || paragraph.ElementsBeforeSelf().LastOrDefault() != previous) return null;
+        if (paragraph.ElementsBeforeSelf().LastOrDefault() != previous) return null;
 
         var joinAt = Text(previous).Length;
-        if (paragraph.Element(_w + "pPr")?.Element(_w + "sectPr") is { } section)
-        {
-            var format = previous.Element(_w + "pPr") ?? new XElement(_w + "pPr");
-            if (format.Parent is null) previous.AddFirst(format);
-            format.Elements(_w + "sectPr").Remove();
-            format.Add(new XElement(section));
-        }
-        previous.Add(paragraph.Elements(_w + "r"));
+        JoinSections(previous, paragraph);
+        previous.Add(paragraph.Elements().Where(e => e.Name != _w + "pPr"));
         paragraph.Remove();
         IsDirty = true;
         return joinAt;
@@ -783,6 +776,54 @@ public sealed partial class DocxPackage
         margin.SetAttributeValue(_w + "bottom", page.Bottom);
         margin.SetAttributeValue(_w + "left", page.Left);
         IsDirty = true;
+    }
+
+    // A section break is stored on the last paragraph of its section (the final section's on the body).
+    // Joining must leave every section that still has text laid out as it was.
+    private void JoinSections(XElement upper, XElement lower)
+    {
+        var above = upper.Element(_w + "pPr")?.Element(_w + "sectPr");
+        var below = lower.Element(_w + "pPr")?.Element(_w + "sectPr");
+        if (above is null)
+        {
+            // Both are in the same section, so a break on the lower paragraph moves up to the joined one.
+            if (below is null) return;
+            var format = upper.Element(_w + "pPr") ?? new XElement(_w + "pPr");
+            if (format.Parent is null) upper.AddFirst(format);
+            PutInOrder(format, new XElement(below), ParagraphOrder);
+        }
+        else if (below is not null)
+        {
+            // The lower paragraph was all of its section, so that section goes and the upper one stays as it was.
+            KeepInheritedHeaders(below, SectionAfter(lower));
+        }
+        else if (IsLastInBody(lower))
+        {
+            // The final section would be left empty (a blank page in Word), so the upper section becomes the final one.
+            var body = lower.Parent!;
+            body.Element(_w + "sectPr")?.Remove();
+            body.Add(new XElement(above));
+            above.Remove();
+        }
+    }
+
+    private bool IsLastInBody(XElement paragraph) => paragraph.Parent?.Name == _w + "body" && paragraph.ElementsAfterSelf().All(e =>
+        e.Name.LocalName is "sectPr" or "bookmarkStart" or "bookmarkEnd" or "commentRangeStart" or "commentRangeEnd" or "proofErr" or "permStart" or "permEnd");
+
+    private XElement? SectionAfter(XElement paragraph) =>
+        paragraph.ElementsAfterSelf(_w + "p").Select(p => p.Element(_w + "pPr")?.Element(_w + "sectPr")).FirstOrDefault(s => s is not null)
+        ?? paragraph.Parent?.Element(_w + "sectPr");
+
+    /// <summary>A section without its own header or footer uses the one before it, so those of a removed section are handed on.</summary>
+    private void KeepInheritedHeaders(XElement removed, XElement? next)
+    {
+        if (next is null) return;
+        foreach (var reference in removed.Elements().Where(e => e.Name == _w + "headerReference" || e.Name == _w + "footerReference"))
+        {
+            var type = (string?)reference.Attribute(_w + "type");
+            if (!next.Elements(reference.Name).Any(e => (string?)e.Attribute(_w + "type") == type))
+                PutInOrder(next, new XElement(reference), SectionOrder);
+        }
     }
 
     private byte[] Serialise()
