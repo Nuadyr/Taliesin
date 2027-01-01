@@ -37,7 +37,6 @@ public partial class MainWindow
         "Ctrl+Z undo, Ctrl+Y redo\n" +
         "Ctrl+B bold, Ctrl+I italic, Ctrl+U underline\n" +
         "Ctrl+L, E, R, J align left, centre, right, justify\n" +
-        "Ctrl+Enter page break\n" +
         "Ctrl+Alt+Shift+H version history\n" +
         "F6 moves between the document and the ribbon\n" +
         "Ctrl+Shift+O recent files\n" +
@@ -66,7 +65,6 @@ public partial class MainWindow
             _countTimer.Stop();
             _countTimer.Start();
         };
-        RecentButton.Click += (_, _) => ShowRecent();
     }
 
     private void CountWords()
@@ -112,23 +110,19 @@ public partial class MainWindow
         }
         if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "No recent files", IsEnabled = false });
         menu.Items.Add(new Separator());
-        var reveal = new MenuItem { Header = "Open containing folder", IsEnabled = _path is not null };
-        reveal.Click += (_, _) => OpenFolder();
+        var (reveal, copy, clear) = (MenuItemFor(_fileMenu[0]), MenuItemFor(_fileMenu[1]), MenuItemFor(_fileMenu[2]));
+        reveal.IsEnabled = copy.IsEnabled = _path is not null;
+        clear.IsEnabled = _recent.Count > 0;
         menu.Items.Add(reveal);
-        var copy = new MenuItem { Header = "Copy file path", IsEnabled = _path is not null };
-        copy.Click += async (_, _) =>
-        {
-            if (_path is not { } current || Clipboard is not { } clipboard) return;
-            await Run("Couldn't copy the path", "Try again.", async () =>
-            {
-                await clipboard.SetTextAsync(current);
-                Status.Text = "File path copied.";
-            });
-        };
         menu.Items.Add(copy);
-        var clear = new MenuItem { Header = "Clear recent files", IsEnabled = _recent.Count > 0 };
-        clear.Click += (_, _) => _recent.Clear();
         menu.Items.Add(clear);
+    }
+
+    private async Task CopyPath()
+    {
+        if (_path is not { } current || Clipboard is not { } clipboard) return;
+        await clipboard.SetTextAsync(current);
+        Status.Text = "File path copied.";
     }
 
     private void OpenFolder()
@@ -206,29 +200,10 @@ public partial class MainWindow
         e.Handled = true;
     }
 
-    private bool ExtraKey(KeyModifiers modifiers, Key key)
+    private void ToggleFullScreen()
     {
-        switch (modifiers, key)
-        {
-            case (Ctrl or CtrlShift, Key.OemPlus or Key.Add): SetZoom(_zoom + ZoomStep); return true;
-            case (Ctrl, Key.OemMinus or Key.Subtract): SetZoom(_zoom - ZoomStep); return true;
-            case (Ctrl, Key.D0 or Key.NumPad0): SetZoom(ZoomNormal); return true;
-            case (Ctrl, Key.F1): ToggleRibbon(); return true;
-            case (CtrlShift, Key.O): ShowRecent(); return true;
-            case (KeyModifiers.None, Key.F11):
-                if (WindowState == WindowState.FullScreen) WindowState = _beforeFullScreen;
-                else (_beforeFullScreen, WindowState) = (WindowState, WindowState.FullScreen);
-                return true;
-            case (KeyModifiers.Alt | KeyModifiers.Shift, Key.D) when _document is not null && Editor.IsKeyboardFocusWithin:
-                InsertStamp(DateTime.Now.ToString("d MMMM yyyy"), "Inserted today's date.");
-                return true;
-            case (KeyModifiers.Alt | KeyModifiers.Shift, Key.T) when _document is not null && Editor.IsKeyboardFocusWithin:
-                InsertStamp(DateTime.Now.ToString("HH:mm"), "Inserted the time.");
-                return true;
-            case (CtrlShift, Key.T): _ = Run("Couldn't reopen the file", "Try Open instead.", ReopenPrevious); return true;
-            case (CtrlShift, Key.M): CycleTheme(); return true;
-            default: return false;
-        }
+        if (WindowState == WindowState.FullScreen) WindowState = _beforeFullScreen;
+        else (_beforeFullScreen, WindowState) = (WindowState, WindowState.FullScreen);
     }
 
     private static string? DroppedDocument(DragEventArgs e) =>

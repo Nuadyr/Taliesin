@@ -209,16 +209,6 @@ public partial class MainWindow
         Status.Text = "New paragraph.";
     }
 
-    /// <summary>Ctrl+Enter: what follows the caret starts on a new page.</summary>
-    private void InsertPageBreak()
-    {
-        if (_document is null || Editor.Count == 0 || !SplitAt(out var at)) return;
-        _document.SetPageBreakBefore(at.Paragraph + 1, true);
-        StructureChanged();
-        ShowParagraphs(at.Paragraph + 1, 0);
-        Status.Text = "Page break added.";
-    }
-
     private bool SplitAt(out DocumentPosition at)
     {
         if (!CutSelectionFromDocument(out at)) return false;
@@ -288,22 +278,12 @@ public partial class MainWindow
     private MenuFlyout BuildDocumentMenu()
     {
         var menu = new MenuFlyout();
-        MenuItem Add(string header, Key key, Action action)
-        {
-            var item = new MenuItem { Header = header, InputGesture = new KeyGesture(key, KeyModifiers.Control) };
-            item.Click += (_, _) => action();
-            menu.Items.Add(item);
-            return item;
-        }
-
-        Add("Undo", Key.Z, () => Step(undo: true));
-        Add("Redo", Key.Y, () => Step(undo: false));
-        menu.Items.Add(new Separator());
-        var cut = Add("Cut", Key.X, () => _ = Run("Couldn't cut", "Try again.", CutSelection));
-        var copy = Add("Copy", Key.C, () => _ = Run("Couldn't copy", "Try again.", CopySelection));
-        Add("Paste", Key.V, () => _ = Run("Couldn't paste", "Try again.", PasteFromClipboard));
-        menu.Items.Add(new Separator());
-        Add("Select all", Key.A, SelectAllText);
+        var items = _editMenu.Select(MenuItemFor).ToList();
+        var (cut, copy) = (items[2], items[3]);
+        foreach (var item in items) menu.Items.Add(item);
+        // A line between undo and redo, the clipboard, and select all.
+        menu.Items.Insert(5, new Separator());
+        menu.Items.Insert(2, new Separator());
         menu.Opening += (_, _) => cut.IsEnabled = copy.IsEnabled = Editor.HasSelection;
         return menu;
     }
@@ -327,21 +307,11 @@ public partial class MainWindow
         target.SelectAll();
     }
 
-    private void OnFindButton(object? sender, RoutedEventArgs e) => OpenFind(false);
-
-    private void OnCloseFind(object? sender, RoutedEventArgs e)
+    private void CloseFind()
     {
         FindBar.IsVisible = false;
         Editor.Focus();
     }
-
-    private void OnFindNext(object? sender, RoutedEventArgs e) => FindNext(false);
-
-    private void OnFindPrevious(object? sender, RoutedEventArgs e) => FindNext(true);
-
-    private void OnReplace(object? sender, RoutedEventArgs e) => ReplaceCurrent();
-
-    private void OnReplaceAll(object? sender, RoutedEventArgs e) => ReplaceAllMatches();
 
     /// <summary>Selects the next (or previous) match in the document, wrapping round.</summary>
     public bool FindNext(bool backwards)

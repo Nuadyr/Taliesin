@@ -8,29 +8,29 @@
   <DockPanel x:Name="Page">
     <Border DockPanel.Dock="Top" Background="{DynamicResource Brand}" Padding="{DynamicResource RibbonPadding}">
       <DockPanel>
-        <Button DockPanel.Dock="Right" VerticalAlignment="Center" Classes="flat" Click="OnAbout" ToolTip.Tip="About Taliesin" AutomationProperties.Name="About Taliesin">
+        <Button x:Name="AboutButton" DockPanel.Dock="Right" VerticalAlignment="Center" Classes="flat" AutomationProperties.Name="About Taliesin">
           <Path Classes="icon" Data="{StaticResource IconInfo}" />
         </Button>
       <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
         <Image Source="/Assets/taliesin.png" Width="{DynamicResource RibbonTarget}" Height="{DynamicResource RibbonTarget}" />
         <TextBlock Text="{StaticResource AppName}" FontFamily="{StaticResource TitleFont}" VerticalAlignment="Center"
                    Margin="{DynamicResource RibbonPadding}" FontWeight="SemiBold" Foreground="{DynamicResource OnBrand}" />
-        <Button HotKey="Ctrl+N" Click="OnNew" Classes="flat" ToolTip.Tip="New (Ctrl+N)">
+        <Button x:Name="NewButton" Classes="flat">
           <AccessText Text="_New" />
         </Button>
-        <Button HotKey="Ctrl+O" Click="OnOpen" Classes="flat" ToolTip.Tip="Open (Ctrl+O)">
+        <Button x:Name="OpenButton" Classes="flat">
           <AccessText Text="_Open" />
         </Button>
-        <Button x:Name="RecentButton" Classes="flat" ToolTip.Tip="Recent files (Ctrl+Shift+O)">
+        <Button x:Name="RecentButton" Classes="flat">
           <AccessText Text="_Recent" />
         </Button>
-        <Button x:Name="SaveButton" HotKey="Ctrl+S" IsEnabled="False" Click="OnSaveInPlace" Classes="flat save" ToolTip.Tip="Save (Ctrl+S)">
+        <Button x:Name="SaveButton" IsEnabled="False" Classes="flat save">
           <AccessText Text="_Save" />
         </Button>
-        <Button x:Name="SaveAsButton" HotKey="Ctrl+Shift+S" IsEnabled="False" Click="OnSaveAs" Classes="flat" ToolTip.Tip="Save as (Ctrl+Shift+S or F12)">
+        <Button x:Name="SaveAsButton" IsEnabled="False" Classes="flat">
           <AccessText Text="Save _as" />
         </Button>
-        <Button x:Name="HistoryButton" IsEnabled="False" Click="OnHistory" Classes="flat" ToolTip.Tip="Version history (Ctrl+Alt+Shift+H)">
+        <Button x:Name="HistoryButton" IsEnabled="False" Classes="flat">
           <AccessText Text="_History" />
         </Button>
         
@@ -46,21 +46,21 @@
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
                 <ComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
                           ToolTip.Tip="Font" AutomationProperties.Name="Font" />
-                <Button x:Name="LargerButton" Classes="ribbon" Click="OnLarger" ToolTip.Tip="Larger text (Ctrl+Shift+&gt; or Ctrl+])" AutomationProperties.Name="Larger text">
+                <Button x:Name="LargerButton" Classes="ribbon" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
                 </Button>
-                <Button x:Name="SmallerButton" Classes="ribbon" Click="OnSmaller" ToolTip.Tip="Smaller text (Ctrl+Shift+&lt; or Ctrl+[)" AutomationProperties.Name="Smaller text">
+                <Button x:Name="SmallerButton" Classes="ribbon" AutomationProperties.Name="Smaller text">
                   <TextBlock Text="A−" />
                 </Button>
               </WrapPanel>
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <Button x:Name="BoldButton" Classes="ribbon" Click="OnBold" ToolTip.Tip="Bold (Ctrl+B)" AutomationProperties.Name="Bold">
+                <Button x:Name="BoldButton" Classes="ribbon" AutomationProperties.Name="Bold">
                   <TextBlock Text="B" FontWeight="Bold" />
                 </Button>
-                <Button x:Name="ItalicButton" Classes="ribbon" Click="OnItalic" ToolTip.Tip="Italic (Ctrl+I)" AutomationProperties.Name="Italic">
+                <Button x:Name="ItalicButton" Classes="ribbon" AutomationProperties.Name="Italic">
                   <TextBlock Text="I" FontStyle="Italic" />
                 </Button>
-                <Button x:Name="UnderlineButton" Classes="ribbon" Click="OnUnderline" ToolTip.Tip="Underline (Ctrl+U)" AutomationProperties.Name="Underline">
+                <Button x:Name="UnderlineButton" Classes="ribbon" AutomationProperties.Name="Underline">
                   <TextBlock Text="U" TextDecorations="Underline" />
                 </Button>
                 <Grid>
@@ -84,30 +84,30 @@
           <local:RibbonGroup Header="Paragraph">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <Button x:Name="BulletsButton" Classes="ribbon" Click="OnBullets" ToolTip.Tip="Bulleted list (Ctrl+Shift+L or Ctrl+Shift+8)" AutomationProperties.Name="Bulleted list">
+                <Button x:Name="BulletsButton" Classes="ribbon" AutomationProperties.Name="Bulleted list">
                   <Path Classes="icon" Data="{StaticResource IconBullets}" />
                 </Button>
-                <Button x:Name="NumbersButton" Classes="ribbon" Click="OnNumbers" ToolTip.Tip="Numbered list (Ctrl+Shift+7)" AutomationProperties.Name="Numbered list">
+                <Button x:Name="NumbersButton" Classes="ribbon" AutomationProperties.Name="Numbered list">
                   <Path Classes="icon" Data="{StaticResource IconNumbers}" />
                 </Button>
-                <Button x:Name="OutdentButton" Classes="ribbon" Click="OnListOut" ToolTip.Tip="Move out one list level (Shift+Tab or Alt+Shift+Left)" AutomationProperties.Name="Move out one list level">
+                <Button x:Name="OutdentButton" Classes="ribbon" AutomationProperties.Name="Move out one list level">
                   <Path Classes="icon" Data="{StaticResource IconOutdent}" />
                 </Button>
-                <Button x:Name="IndentButton" Classes="ribbon" Click="OnListIn" ToolTip.Tip="Move in one list level (Tab or Alt+Shift+Right)" AutomationProperties.Name="Move in one list level">
+                <Button x:Name="IndentButton" Classes="ribbon" AutomationProperties.Name="Move in one list level">
                   <Path Classes="icon" Data="{StaticResource IconIndent}" />
                 </Button>
               </WrapPanel>
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <Button x:Name="LeftButton" Classes="ribbon" Click="OnAlignLeft" ToolTip.Tip="Align left (Ctrl+L)" AutomationProperties.Name="Align left">
+                <Button x:Name="LeftButton" Classes="ribbon" AutomationProperties.Name="Align left">
                   <Path Classes="icon" Data="{StaticResource IconAlignLeft}" />
                 </Button>
-                <Button x:Name="CenterButton" Classes="ribbon" Click="OnAlignCenter" ToolTip.Tip="Centre (Ctrl+E)" AutomationProperties.Name="Centre">
+                <Button x:Name="CenterButton" Classes="ribbon" AutomationProperties.Name="Centre">
                   <Path Classes="icon" Data="{StaticResource IconAlignCenter}" />
                 </Button>
-                <Button x:Name="RightButton" Classes="ribbon" Click="OnAlignRight" ToolTip.Tip="Align right (Ctrl+R)" AutomationProperties.Name="Align right">
+                <Button x:Name="RightButton" Classes="ribbon" AutomationProperties.Name="Align right">
                   <Path Classes="icon" Data="{StaticResource IconAlignRight}" />
                 </Button>
-                <Button x:Name="JustifyButton" Classes="ribbon" Click="OnAlignJustify" ToolTip.Tip="Justify (Ctrl+J)" AutomationProperties.Name="Justify">
+                <Button x:Name="JustifyButton" Classes="ribbon" AutomationProperties.Name="Justify">
                   <Path Classes="icon" Data="{StaticResource IconAlignJustify}" />
                 </Button>
               </WrapPanel>
@@ -122,7 +122,7 @@
           </WrapPanel>
           <local:RibbonGroup Header="Editing">
             <WrapPanel MaxWidth="68" ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-              <Button x:Name="FindButton" IsEnabled="False" Classes="ribbon" Click="OnFindButton" ToolTip.Tip="Find (Ctrl+F) and replace (Ctrl+H)" AutomationProperties.Name="Find and replace">
+              <Button x:Name="FindButton" IsEnabled="False" Classes="ribbon" AutomationProperties.Name="Find and replace">
                 <Path Classes="icon" Data="{StaticResource IconFind}" />
               </Button>
             </WrapPanel>
@@ -157,7 +157,7 @@
     </TabControl>
     <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,8">
       <DockPanel>
-        <Button DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="8,0,0,0" Classes="outlined" Padding="16,8" Click="OnCloseFind" Content="Close" />
+        <Button x:Name="CloseFindButton" DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="8,0,0,0" Classes="outlined" Padding="16,8" Content="Close" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <StackPanel Spacing="2">
             <TextBlock Text="Find" FontSize="{DynamicResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
@@ -168,10 +168,10 @@
             <TextBox x:Name="ReplaceBox" Classes="find" AutomationProperties.Name="Replace with" />
           </StackPanel>
           <CheckBox x:Name="MatchCase" Classes="find" Content="Match case" VerticalAlignment="Bottom" />
-          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindPrevious" Content="Previous" />
-          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnFindNext" Content="Next" />
-          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnReplace" Content="Replace" />
-          <Button VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Click="OnReplaceAll" Content="Replace all" />
+          <Button x:Name="FindPreviousButton" VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Content="Previous" />
+          <Button x:Name="FindNextButton" VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Content="Next" />
+          <Button x:Name="ReplaceButton" VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Content="Replace" />
+          <Button x:Name="ReplaceAllButton" VerticalAlignment="Bottom" Classes="outlined" Padding="16,8" Content="Replace all" />
         </WrapPanel>
       </DockPanel>
     </Border>

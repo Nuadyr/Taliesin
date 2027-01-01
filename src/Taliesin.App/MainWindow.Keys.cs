@@ -5,8 +5,8 @@ using Taliesin.Core;
 
 namespace Taliesin.App;
 
-// Every keyboard shortcut and typed input. Where Microsoft Word has a shortcut, that is the one used;
-// Google Docs and the Linux desktop fill the gaps. The README lists them all.
+// Key presses and typed input. Shortcuts are looked up in the command list; what is left here
+// is the keys that edit or move through the text.
 public partial class MainWindow
 {
     private const KeyModifiers NoModifier = KeyModifiers.None;
@@ -21,44 +21,35 @@ public partial class MainWindow
     {
         if (!Page.IsEnabled || Dialog.IsVisible || HistoryPanel.IsVisible) return;
         var inEditor = e.Source is DocumentEditor;
-        var inFindBar = e.Source is TextBox;
-        if (WindowKey(e.KeyModifiers, e.Key)
-            || (_document is not null && (SharedKey(e.KeyModifiers, e.Key, inEditor || inFindBar)
-                || (inFindBar ? FindBarKey(e.KeyModifiers, e.Key, e.Source as TextBox) : DocumentKey(e.KeyModifiers, e.Key, inEditor)))))
+        var inTextBox = e.Source is TextBox;
+        if (RunShortcut(e.KeyModifiers, e.Key, inEditor, inTextBox)
+            || (_document is not null && (inTextBox ? FindBarKey(e.KeyModifiers, e.Key, e.Source as TextBox) : inEditor && EditorKey(e.KeyModifiers, e.Key))))
             e.Handled = true;
     }
 
-    /// <summary>Keys that work with or without a document. Ctrl+N, O, S and Shift+S are set on their buttons.</summary>
-    private bool WindowKey(KeyModifiers modifiers, Key key)
+    private bool RunShortcut(KeyModifiers modifiers, Key key, bool inEditor, bool inTextBox)
     {
-        switch (modifiers, key)
-        {
-            case (Ctrl, Key.W) or (Ctrl, Key.Q): Close(); return true;
-            case (NoModifier, Key.F1): _ = ShowDialog(Tone.Brand, "Keyboard shortcuts", Shortcuts, "Close"); return true;
-            case (NoModifier, Key.F12) when _document is not null: OnSaveAs(null, new RoutedEventArgs()); return true;
-            case (NoModifier, Key.F6) or (Shift, Key.F6): SwitchPane(); return true;
-            default: return ExtraKey(modifiers, key);
-        }
-    }
-
-    /// <summary>Keys that work from the document, the ribbon and the find bar alike.</summary>
-    private bool SharedKey(KeyModifiers modifiers, Key key, bool inText)
-    {
-        switch (modifiers, key)
-        {
-            case (CtrlAltShift, Key.H): _ = Run("Couldn't open version history", "Try again.", OpenHistory); return true;
-            case (Ctrl, Key.F): OpenFind(false); return true;
-            case (Ctrl, Key.H): OpenFind(true); return true;
-            case (NoModifier, Key.F3) or (Ctrl, Key.G): FindAgain(false); return true;
-            case (Shift, Key.F3) or (CtrlShift, Key.G): FindAgain(true); return true;
-            case (NoModifier, Key.Escape) when inText && FindBar.IsVisible: OnCloseFind(null, new RoutedEventArgs()); return true;
-            default: return false;
-        }
+        var command = _commands.FirstOrDefault(c =>
+            c.Gestures.Any(g => g.Key == key && g.KeyModifiers == modifiers)
+            && c.Scope switch
+            {
+                CommandScope.Window => true,
+                CommandScope.Document => _document is not null,
+                CommandScope.Body => _document is not null && !inTextBox,
+                _ => _document is not null && inEditor
+            }
+            && (c.When?.Invoke() ?? true));
+        command?.Run();
+        return command is not null;
     }
 
     private void FindAgain(bool backwards)
     {
-        if (string.IsNullOrEmpty(FindBox.Text)) OpenFind(false);
+        if (string.IsNullOrEmpty(FindBox.Text))
+        {
+            OpenFind(false);
+            Status.Text = "Type something to find.";
+        }
         else FindNext(backwards);
     }
 
@@ -72,34 +63,7 @@ public partial class MainWindow
         return true;
     }
 
-    /// <summary>Keys for the document. <paramref name="inEditor"/> is false when a ribbon control has focus.</summary>
-    private bool DocumentKey(KeyModifiers modifiers, Key key, bool inEditor)
-    {
-        switch (modifiers, key)
-        {
-            case (Ctrl, Key.Z): Step(undo: true); return true;
-            case (Ctrl, Key.Y) or (CtrlShift, Key.Z): Step(undo: false); return true;
-            case (Ctrl, Key.A): SelectAllText(); return true;
-            case (Ctrl, Key.B): ToggleFormat(RunFormat.Bold); return true;
-            case (Ctrl, Key.I): ToggleFormat(RunFormat.Italic); return true;
-            case (Ctrl, Key.U): ToggleFormat(RunFormat.Underline); return true;
-            case (CtrlShift, Key.OemPeriod) or (Ctrl, Key.OemCloseBrackets): ChangeSize(SizeStep); return true;
-            case (CtrlShift, Key.OemComma) or (Ctrl, Key.OemOpenBrackets): ChangeSize(-SizeStep); return true;
-            case (Ctrl, Key.L): Align("left"); return true;
-            case (Ctrl, Key.E): Align("center"); return true;
-            case (Ctrl, Key.R): Align("right"); return true;
-            case (Ctrl, Key.J): Align("both"); return true;
-            case (CtrlAlt, Key.D0) or (CtrlShift, Key.N): ApplyNamedStyle("Normal"); return true;
-            case (CtrlAlt, Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D5 or Key.D6): ApplyNamedStyle($"Heading {key - Key.D0}"); return true;
-            case (CtrlShift, Key.L) or (CtrlShift, Key.D8): ToggleList(ListKind.Bullet); return true;
-            case (CtrlShift, Key.D7): ToggleList(ListKind.Number); return true;
-            case (AltShift, Key.Right): MoveInList(1); return true;
-            case (AltShift, Key.Left): MoveInList(-1); return true;
-        }
-        return inEditor && EditorKey(modifiers, key);
-    }
-
-    /// <summary>Editing and clipboard keys in the text.</summary>
+    /// <summary>Keys that edit the text. Anything else is treated as moving the caret.</summary>
     private bool EditorKey(KeyModifiers modifiers, Key key)
     {
         var caret = Editor.Caret;
@@ -107,13 +71,7 @@ public partial class MainWindow
         var byWord = (modifiers & KeyModifiers.Control) != 0;
         switch (modifiers, key)
         {
-            case (Ctrl, Key.C) or (Ctrl, Key.Insert): _ = Run("Couldn't copy", "Try again.", CopySelection); return true;
-            case (Ctrl, Key.X): _ = Run("Couldn't cut", "Try again.", CutSelection); return true;
-            case (Shift, Key.Delete) when Editor.HasSelection: _ = Run("Couldn't cut", "Try again.", CutSelection); return true;
-            case (Ctrl, Key.V) or (CtrlShift, Key.V) or (Shift, Key.Insert): _ = Run("Couldn't paste", "Try again.", PasteFromClipboard); return true;
             case (NoModifier, Key.Enter): SplitAtCaret(); return true;
-            case (Shift, Key.Enter): ReplaceSelection("\n", literal: true); return true;
-            case (Ctrl, Key.Enter): InsertPageBreak(); return true;
             case (NoModifier, Key.Tab):
                 if (inList && !Editor.HasSelection && caret.Offset == 0) MoveInList(1);
                 else TypeText("\t");

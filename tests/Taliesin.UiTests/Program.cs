@@ -240,16 +240,21 @@ window.PasteText("alpha beta\ngamma");
 Dispatcher.UIThread.RunJobs();
 Caret(0, 10);
 Press(PhysicalKey.Enter, Shift);
-Check(editor.Count == 2 && Text(0) == "alpha beta\n", "Shift+Enter breaks the line, not the paragraph");
-Check(editor.CaretRect(Pos(0, 11)).Y > editor.CaretRect(Pos(0, 0)).Y, "the caret goes down to the new line");
-Press(PhysicalKey.Backspace, None);
+Press(PhysicalKey.Enter);
+Check(editor.Count == 2 && Text(0) == "alpha beta", "Shift+Enter and Ctrl+Enter do nothing");
 Press(PhysicalKey.Tab, None);
 Check(Text(0) == "alpha beta\t" && editor.IsFocused, "Tab types a tab");
 Press(PhysicalKey.Backspace, None);
 
-Caret(0, 5);
-Press(PhysicalKey.Enter);
-Check(editor.Count == 3 && Item(1).HasPageBreak && !Item(2).HasPageBreak, "Ctrl+Enter starts a new page");
+// A page break already set in a file is still drawn, and can be removed.
+var broken = DocxPackage.CreateBlank(true);
+broken.InsertText(0, 0, 0, "alpha\n beta\ngamma");
+broken.SetPageBreakBefore(1, true);
+var brokenPath = Path.Combine(data, "broken.docx");
+broken.Save(brokenPath);
+window.LoadDocument(brokenPath);
+Dispatcher.UIThread.RunJobs();
+Check(editor.Count == 3 && Item(1).HasPageBreak && !Item(2).HasPageBreak, "a page break in a file is shown");
 Check(editor.PageCount == 2 && editor.PageOf(Pos(0, 0)) == 0 && editor.PageOf(Pos(1, 0)) == 1, "the text after a page break is on the second sheet");
 Choose(0, 0, 1, 3);
 Check(editor.SelectedText.Contains('\n'), "a selection runs across sheets");
@@ -419,6 +424,58 @@ Caret(0, 0);
 Press(PhysicalKey.A);
 Type(PhysicalKey.N, "N");
 Check(editor.Count == 1 && Text(0) == "N", "typing replaces a whole-document selection");
+window.LoadDocument(sample);
+Dispatcher.UIThread.RunJobs();
+
+// Shortcuts, buttons and menus share one list of commands.
+var gestures = window.Commands.SelectMany(command => command.Gestures).Select(g => (g.Key, g.KeyModifiers)).ToList();
+Check(gestures.Distinct().Count() == gestures.Count, "no shortcut belongs to two commands");
+string? Tip(Control control) => ToolTip.GetTip(control) as string;
+foreach (var (name, tip) in new[]
+{
+    ("NewButton", "New (Ctrl+N)"), ("OpenButton", "Open (Ctrl+O)"), ("RecentButton", "Recent files (Ctrl+Shift+O)"), ("SaveButton", "Save (Ctrl+S)"),
+    ("SaveAsButton", "Save as (Ctrl+Shift+S or F12)"), ("HistoryButton", "Version history (Ctrl+Alt+Shift+H)"), ("AboutButton", "About Taliesin"),
+    ("LargerButton", "Larger text (Ctrl+Shift+> or Ctrl+])"), ("SmallerButton", "Smaller text (Ctrl+Shift+< or Ctrl+[)"),
+    ("BoldButton", "Bold (Ctrl+B)"), ("ItalicButton", "Italic (Ctrl+I)"), ("UnderlineButton", "Underline (Ctrl+U)"),
+    ("BulletsButton", "Bulleted list (Ctrl+Shift+L or Ctrl+Shift+8)"), ("NumbersButton", "Numbered list (Ctrl+Shift+7)"),
+    ("OutdentButton", "Move out one list level (Shift+Tab or Alt+Shift+Left)"), ("IndentButton", "Move in one list level (Tab or Alt+Shift+Right)"),
+    ("LeftButton", "Align left (Ctrl+L)"), ("CenterButton", "Centre (Ctrl+E)"), ("RightButton", "Align right (Ctrl+R)"), ("JustifyButton", "Justify (Ctrl+J)"),
+    ("FindButton", "Find (Ctrl+F) and replace (Ctrl+H)")
+})
+    Check(Tip(window.FindControl<Button>(name)!) == tip, $"{name} says \"{tip}\"");
+var styleTips = window.FindControl<WrapPanel>("StyleGallery")!.Children.OfType<Button>().Select(Tip).ToList();
+Check(styleTips.Contains("Normal (Ctrl+Alt+0)") && styleTips.Contains("Heading 1 (Ctrl+Alt+1)"), "style buttons name their shortcuts");
+
+void Push(string name)
+{
+    window.FindControl<Button>(name)!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+    Dispatcher.UIThread.RunJobs();
+}
+var findBar = window.FindControl<Border>("FindBar")!;
+Choose(0, 0, 0, Text(0).Length);
+Push("BoldButton");
+Check(Item(0).Weight == FontWeight.Bold, "the Bold button runs the bold command");
+Push("CenterButton");
+Check(Item(0).Align == TextAlignment.Center, "the Centre button runs the centre command");
+Push("FindButton");
+Check(findBar.IsVisible, "the Find button opens the find bar");
+Press(PhysicalKey.J);
+Check(Item(0).Align == TextAlignment.Center, "formatting shortcuts do nothing while typing in the find box");
+Push("CloseFindButton");
+Check(!findBar.IsVisible && editor.IsFocused, "Close shuts the find bar");
+Press(PhysicalKey.S);
+var saveStarted = Environment.TickCount64;
+while (window.HasEdits && Environment.TickCount64 - saveStarted < 30_000)
+{
+    Dispatcher.UIThread.RunJobs();
+    Thread.Sleep(10);
+}
+Check(!window.HasEdits, "Ctrl+S saves");
+Press(PhysicalKey.N);
+Check(window.Title!.StartsWith("Untitled"), "Ctrl+N starts a new document");
+window.LoadDocument(sample);
+Push("NewButton");
+Check(window.Title!.StartsWith("Untitled"), "the New button starts a new document");
 window.LoadDocument(sample);
 Dispatcher.UIThread.RunJobs();
 

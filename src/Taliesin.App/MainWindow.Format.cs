@@ -35,16 +35,6 @@ public partial class MainWindow
     private IReadOnlyList<ParagraphFormat> _formats = [];
     private readonly Dictionary<Button, string> _styleNames = [];
 
-    private void OnBold(object? sender, RoutedEventArgs e) => ToggleFormat(RunFormat.Bold);
-    private void OnItalic(object? sender, RoutedEventArgs e) => ToggleFormat(RunFormat.Italic);
-    private void OnUnderline(object? sender, RoutedEventArgs e) => ToggleFormat(RunFormat.Underline);
-    private void OnLarger(object? sender, RoutedEventArgs e) => ChangeSize(SizeStep);
-    private void OnSmaller(object? sender, RoutedEventArgs e) => ChangeSize(-SizeStep);
-    private void OnAlignLeft(object? sender, RoutedEventArgs e) => Align("left");
-    private void OnAlignCenter(object? sender, RoutedEventArgs e) => Align("center");
-    private void OnAlignRight(object? sender, RoutedEventArgs e) => Align("right");
-    private void OnAlignJustify(object? sender, RoutedEventArgs e) => Align("both");
-
     /// <summary>
     /// The ranges to format: each paragraph the selection touches, from where it starts to where it ends, else the whole
     /// paragraph the caret is in. A selection that ends at the very start of a paragraph leaves that paragraph out.
@@ -298,8 +288,8 @@ public partial class MainWindow
         button.Classes.Add("ribbon");
         button.Classes.Add("style");
         button.Click += (_, _) => ApplyStyle(id);
-        var level = name == "Normal" ? "0" : name.StartsWith(HeadingPrefix + " ", StringComparison.Ordinal) ? name[(HeadingPrefix.Length + 1)..] : null;
-        ToolTip.SetTip(button, level is ['0'] or [>= '1' and <= '6'] ? $"{name} (Ctrl+Alt+{level})" : name);
+        var shortcut = _styleCommands.TryGetValue(name, out var command) ? AppCommand.Describe(command.Gestures[0]) : null;
+        ToolTip.SetTip(button, shortcut is null ? name : $"{name} ({shortcut})");
         AutomationProperties.SetName(button, $"{name} style");
         _styleNames[button] = name;
         return button;
@@ -383,11 +373,6 @@ public partial class MainWindow
         tag is null ? null : box.Items.OfType<ComboBoxItem>().FirstOrDefault(i => string.Equals(i.Tag as string, tag, StringComparison.OrdinalIgnoreCase));
 
     // ---- Lists ----
-
-    private void OnBullets(object? sender, RoutedEventArgs e) => ToggleList(ListKind.Bullet);
-    private void OnNumbers(object? sender, RoutedEventArgs e) => ToggleList(ListKind.Number);
-    private void OnListIn(object? sender, RoutedEventArgs e) => MoveInList(1);
-    private void OnListOut(object? sender, RoutedEventArgs e) => MoveInList(-1);
 
     /// <summary>Puts the paragraph (or paragraphs) in a list of this kind, or takes it out when it already is in one.</summary>
     public void ToggleList(ListKind kind)

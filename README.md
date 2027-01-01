@@ -115,8 +115,8 @@ Taliesin keeps content it can't edit yet, such as pictures, table layouts and he
 
 ## Writing
 
-- Text is laid out on separate pages of the paper size and margins you chose, and flows from one page to the next. You can still select, copy, delete and type over text that runs across paragraphs and pages. Enter starts a new paragraph. Shift+Enter breaks the line without starting a new paragraph, and Tab types a tab.
-- Ctrl+Enter starts a new page. The new page is marked "Page break" in its top margin. Backspace at the start of that paragraph takes the break away again.
+- Text is laid out on separate pages of the paper size and margins you chose, and flows from one page to the next. You can still select, copy, delete and type over text that runs across paragraphs and pages. Enter starts a new paragraph, and Tab types a tab.
+- A paragraph set in the file to start a new page is marked "Page break" in its top margin. Backspace at the start of that paragraph takes the break away.
 - Backspace at the start of a paragraph, or Delete at the end, joins it to its neighbour. At the start of a list item, Backspace takes it out of the list first.
 - Cut, copy and paste are Ctrl+X, Ctrl+C and Ctrl+V, or Shift+Delete, Ctrl+Insert and Shift+Insert. Pasting text with line breaks makes new paragraphs, however you paste. Right-click for the edit menu.
 - Select with the mouse by dragging, double-clicking a word or triple-clicking a paragraph, and Shift+click stretches the selection. From the keyboard, hold Shift with any of the movement keys below. Ctrl+A selects everything. Esc or an arrow key lets go.
@@ -228,12 +228,6 @@ These are requests, not promises. Each one says what is wanted, then what Talies
 **Feature request:** Deliver a basic, working version of many word processor features from end to end, before deepening each one.
 
 **Current state:** The focus so far is text: typing, character and paragraph formatting, lists, page setup, find and replace, version history and recovery. Tables, pictures and most other object types have no editing support.
-
-### Unified command layer
-
-**Feature request:** Route keyboard shortcuts, ribbon buttons and menus through one shared set of commands.
-
-**Current state:** There is no shared command layer. Shortcuts and buttons are wired up separately in the main window code.
 
 ### GPU rendering
 

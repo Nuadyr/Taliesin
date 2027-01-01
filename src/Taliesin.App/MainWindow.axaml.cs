@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         Editor.SelectionChanged += OnEditorSelectionChanged;
+        SetUpCommands();
         Editor.ContextFlyout = BuildDocumentMenu();
         SetUpExtras();
     }
@@ -154,20 +155,14 @@ public partial class MainWindow : Window
         Title = $"{(HasEdits ? UnsavedMark : string.Empty)}{name}{(string)this.FindResource("AppName")!}";
     }
 
-    private async void OnOpen(object? sender, RoutedEventArgs e) =>
-        await Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
+    private Task ChooseAndOpen() =>
+        Run("Couldn't open this file", "Choose a .docx file that isn't password protected.", async () =>
         {
             if (!await ConfirmDiscard()) return;
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx], SuggestedStartLocation = await StartFolder() });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             LoadDocument(path);
         });
-
-    private async void OnSaveInPlace(object? sender, RoutedEventArgs e) =>
-        await Run("Couldn't save", "Check you can write to this folder.", SaveInPlace);
-
-    private async void OnSaveAs(object? sender, RoutedEventArgs e) =>
-        await Run("Couldn't save", "Try another folder.", SaveAs);
 
     public async Task SaveInPlace()
     {
@@ -310,17 +305,14 @@ public partial class MainWindow : Window
 
     // ---- New documents ----
 
-    private async void OnNew(object? sender, RoutedEventArgs e) =>
-        await Run("Couldn't start a new document", "Try again.", async () =>
+    private Task StartNew() =>
+        Run("Couldn't start a new document", "Try again.", async () =>
         {
             if (!await ConfirmDiscard()) return;
             NewDocument();
         });
 
     // ---- Version history ----
-
-    private async void OnHistory(object? sender, RoutedEventArgs e) =>
-        await Run("Couldn't open version history", "Try again.", OpenHistory);
 
     private async Task OpenHistory()
     {
@@ -453,8 +445,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnAbout(object? sender, RoutedEventArgs e) =>
-        await ShowDialog(Tone.Brand, "Taliesin", "A word processor for Linux desktop.", "Close");
+    private Task ShowAbout() =>
+        ShowDialog(Tone.Brand, "Taliesin", "A word processor for Linux desktop.", "Close");
 
     private async Task ShowDialog(Tone tone, string title, string body, string action)
     {
