@@ -80,6 +80,8 @@ sh build.sh
 ./dist/Taliesin
 ```
 
+About shows `0.0.0-dev` for a source build. To give it a number, run `VERSION=1.2.3 sh build.sh`, as the release workflow does.
+
 ## Getting started
 
 - **Start a new document:** press Ctrl+N, or choose New. You get an empty page ready to type on. Taliesin picks A4 or Letter to suit your country. New documents use [Atkinson Hyperlegible Next](src/Taliesin.App/Assets/Fonts/OFL.txt) (SIL Open Font License), which comes with Taliesin. It isn't stored inside the file, so other programs show a substitute unless the font is installed.
@@ -112,6 +114,7 @@ Taliesin keeps content it can't edit yet, such as pictures, table layouts and he
 - The Recent menu can copy the current file's path.
 - The status bar shows when you last saved.
 - Press F1 for a list of shortcuts.
+- The ⓘ button shows the version.
 - Taliesin remembers its window size and the folder you last used.
 
 ## Writing
@@ -141,18 +144,24 @@ Taliesin keeps content it can't edit yet, such as pictures, table layouts and he
 | --- | --- |
 | Bold, italic, underline | Ctrl+B, Ctrl+I, Ctrl+U |
 | Smaller or larger text | Ctrl+Shift+< and Ctrl+Shift+>, or Ctrl+[ and Ctrl+] |
+| Exact size, 4 to 72 points | Type it in the size box and press Enter, or pick from its list. Esc leaves the box unchanged |
 | Align left, centre, right, justify | Ctrl+L, Ctrl+E, Ctrl+R, Ctrl+J |
 | Paragraph style | The Style box, or Ctrl+Shift+N for Normal and Ctrl+Alt+1 to Ctrl+Alt+6 for headings |
 | Bulleted list | The list button, or Ctrl+Shift+L or Ctrl+Shift+8 |
 | Numbered list | The list button, or Ctrl+Shift+7 |
 | Move a list item in or out | Tab and Shift+Tab, the arrow buttons, or Alt+Shift+Right and Alt+Shift+Left |
-| Font and colour | The Font and Colour boxes |
+| Font | The Font box |
+| Text colour | The text colour box. "Custom colour…" mixes any colour or takes six hex digits |
+| Highlight | The highlight box |
+| Strong, emphasis and intense emphasis | The Text style box, which also lists the file's own character styles |
 
 Character formatting (bold, italic, underline, size, font, colour and highlight) applies to the selected text. With nothing selected it applies to the word the caret is in. If the caret is between words, it applies to what you type next. Pressing the same shortcut again switches it off. A selection that runs across paragraphs is formatted in each of them. Alignment, style and lists apply to the whole of every paragraph the selection touches.
 
 In a list, Enter adds an item. Enter on an empty item moves out a level, or ends the list from the first level. Press Enter at the end of a heading and the next paragraph is Normal.
 
-In the Font box and the other drop-downs, type the start of a name to jump to it. Typing only searches the list: nothing changes until you click a name or press Enter, and Esc closes the list.
+The Font, size and text colour boxes show the selected text, or the text before the caret. A box is empty when the selection mixes more than one. The Bold, Italic and Underline buttons are highlighted when all of that text has the formatting.
+
+In the Font box and the other drop-downs, type the start of a name to jump to it. Typing and the arrow keys only move through the list, and scrolling over a closed box does nothing. Nothing changes until you click a name or press Enter, and Esc closes the list.
 
 The **Page layout** tab sets paper size (Letter, A4, Legal), orientation and margins.
 

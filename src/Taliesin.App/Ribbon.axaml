@@ -13,6 +13,8 @@
     <x:Double x:Key="FindFieldWidth">144</x:Double>
     <x:Double x:Key="FindRowHeight">40</x:Double>
     <Thickness x:Key="RibbonPadding">8,4</Thickness>
+    <!-- Tighter than other padding, so that the Home tab fits one row in the window's starting size. -->
+    <Thickness x:Key="RibbonGroupPadding">6,4</Thickness>
     <Thickness x:Key="RibbonGroupMargin">0,4</Thickness>
     <Thickness x:Key="RibbonHairline">1</Thickness>
     <Thickness x:Key="RibbonStrong">2</Thickness>
@@ -24,7 +26,7 @@
       <Setter Property="AutomationProperties.ControlTypeOverride" Value="Group" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border BorderBrush="{DynamicResource OutlineVariant}" BorderThickness="0,0,1,0" Padding="{StaticResource RibbonPadding}">
+          <Border BorderBrush="{DynamicResource OutlineVariant}" BorderThickness="0,0,1,0" Padding="{StaticResource RibbonGroupPadding}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Bottom" Text="{TemplateBinding Header}" HorizontalAlignment="Center" Margin="0,4,0,0"
                          FontSize="{StaticResource RibbonCaption}" Foreground="{DynamicResource OnSurfaceVariant}" />
@@ -83,6 +85,11 @@
   <Style Selector="Button.ribbon:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
   </Style>
+  <!-- Bold, italic and underline while they are on. -->
+  <Style Selector="Button.ribbon:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
+  </Style>
   <Style Selector="Button.ribbon.current /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PrimaryContainer}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
@@ -132,6 +139,23 @@
   <!-- The swatches draw their own face. The placeholder is there for assistive technology, which would otherwise read the control's type name. -->
   <Style Selector="ComboBox.swatch /template/ TextBlock#PlaceholderTextBlock">
     <Setter Property="Opacity" Value="0" />
+  </Style>
+  <!-- The faces drawn over the swatch boxes dim with them. -->
+  <Style Selector="StackPanel.face:disabled">
+    <Setter Property="Opacity" Value="0.38" />
+  </Style>
+  <Style Selector="TextBox.size">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="{StaticResource RibbonTarget}" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.ribbon.narrow">
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="Button.ribbon.drop">
+    <Setter Property="MinWidth" Value="20" />
+    <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="Button.flat">
     <Setter Property="MinHeight" Value="32" />

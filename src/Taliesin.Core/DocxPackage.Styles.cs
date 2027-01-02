@@ -31,6 +31,16 @@ public sealed partial class DocxPackage
         new("Heading6", "heading 6", "Heading 6", 22, false, true, 200, 60, 5)
     ];
 
+    /// <summary>The standard character styles the editor can add to a file.</summary>
+    private sealed record BuiltInCharacterStyle(string Id, string WordName, string Display, bool Bold, bool Italic);
+
+    private static readonly BuiltInCharacterStyle[] CharacterBuiltIns =
+    [
+        new("Strong", "Strong", "Strong", true, false),
+        new("Emphasis", "Emphasis", "Emphasis", false, true),
+        new("IntenseEmphasis", "Intense Emphasis", "Intense emphasis", true, true)
+    ];
+
     // ---- Reading ----
 
     private XElement? StylesRoot()
@@ -136,6 +146,45 @@ public sealed partial class DocxPackage
     public IReadOnlyList<ParagraphStyle> CharacterStyles() => (StylesRoot()?.Elements(_w + "style") ?? Enumerable.Empty<XElement>())
         .Where(s => (string?)s.Attribute(_w + "type") == "character" && s.Attribute(_w + "styleId") is not null && s.Element(_w + "semiHidden") is null)
         .Select(s => new ParagraphStyle((string)s.Attribute(_w + "styleId")!, DisplayName(s))).ToList();
+
+    private string? CharacterStyleIdByName(string wordName) => StylesRoot()?.Elements(_w + "style")
+        .FirstOrDefault(s => (string?)s.Attribute(_w + "type") == "character"
+            && string.Equals(s.Element(_w + "name")?.Attribute(_w + "val")?.Value, wordName, StringComparison.OrdinalIgnoreCase))
+        ?.Attribute(_w + "styleId")?.Value;
+
+    /// <summary>The character styles to offer: Strong, Emphasis and Intense emphasis (whether or not the file defines them yet), then the file's others.</summary>
+    public IReadOnlyList<ParagraphStyle> AvailableCharacterStyles()
+    {
+        var offered = CharacterBuiltIns.Select(b => new ParagraphStyle(CharacterStyleIdByName(b.WordName) ?? b.Id, b.Display)).ToList();
+        var known = offered.Select(s => s.Id).ToHashSet();
+        offered.AddRange(CharacterStyles().Where(s => !known.Contains(s.Id)));
+        return offered;
+    }
+
+    /// <summary>The id to put on a run for a character style. Null when the style is unknown or the file can't take new styles.</summary>
+    private string? ResolveCharacterStyle(string id)
+    {
+        var root = EnsureStylesRoot();
+        if (root is null) return null;
+        bool IsCharacter(string key) => StyleIndex().TryGetValue(key, out var style) && (string?)style.Attribute(_w + "type") == "character";
+        if (IsCharacter(id)) return id;
+        var built = CharacterBuiltIns.FirstOrDefault(b => b.Id == id);
+        if (built is null) return null;
+        if (CharacterStyleIdByName(built.WordName) is { } existing) return existing;
+        // Another kind of style may already have the id.
+        var free = built.Id;
+        while (StyleIndex().ContainsKey(free) && !IsCharacter(free)) free += "Char";
+        if (IsCharacter(free)) return free;
+        var run = new XElement(_w + "rPr");
+        if (built.Bold) run.Add(new XElement(_w + "b"), new XElement(_w + "bCs"));
+        if (built.Italic) run.Add(new XElement(_w + "i"), new XElement(_w + "iCs"));
+        AddStyle(root, new XElement(_w + "style",
+            new XAttribute(_w + "type", "character"), new XAttribute(_w + "styleId", free),
+            new XElement(_w + "name", new XAttribute(_w + "val", built.WordName)),
+            new XElement(_w + "qFormat"),
+            run));
+        return free;
+    }
 
     public IReadOnlyList<ParagraphStyle> AvailableStyles()
     {

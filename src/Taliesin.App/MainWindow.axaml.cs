@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -54,18 +55,24 @@ public partial class MainWindow : Window
         AddHandler(TextInputEvent, OnPreviewTextInput, RoutingStrategies.Tunnel);
         Editor.SelectionChanged += OnEditorSelectionChanged;
         SetUpCommands();
+        SetUpSizeBox();
         // Before the flyout is set, so that this sees the Menu key first.
         Editor.ContextRequested += OnDocumentMenuRequested;
         Editor.ContextFlyout = BuildDocumentMenu();
         SetUpExtras();
     }
 
-    /// <summary>Follows the caret: the format bar shows the look of the paragraph it is in, and formatting waiting for typed text is dropped if the caret moved.</summary>
+    /// <summary>Follows the caret: the format bar shows the look there, and formatting waiting for typed text is dropped if the caret moved.</summary>
     private void OnEditorSelectionChanged(object? sender, EventArgs e)
     {
         var caret = Editor.Caret;
         if (_pending is { } next && (Editor.HasSelection || next.Index != caret.Paragraph || next.Caret != caret.Offset)) _pending = null;
-        if (caret.Paragraph == _syncedParagraph) return;
+        if (caret.Paragraph == _syncedParagraph)
+        {
+            // Style and alignment belong to the paragraph; font and colour can change within it.
+            SyncCharacters();
+            return;
+        }
         _syncedParagraph = caret.Paragraph;
         SyncBar(caret.Paragraph);
     }
@@ -124,6 +131,7 @@ public partial class MainWindow : Window
         // Start at the top, not wherever the last document was scrolled to.
         DocumentScroll.Offset = default;
         FormatBar.IsEnabled = true;
+        PageBar.IsEnabled = true;
         FindButton.IsEnabled = true;
         SaveButton.IsEnabled = true;
         SaveAsButton.IsEnabled = true;
@@ -180,7 +188,7 @@ public partial class MainWindow : Window
         Run("Couldn't open this file", "Try again.", async () =>
         {
             if (!await ConfirmDiscard()) return;
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Docx], SuggestedStartLocation = await StartFolder() });
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Open", FileTypeFilter = [Docx], SuggestedStartLocation = await StartFolder() });
             if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             await OpenDocument(path);
         });
@@ -195,6 +203,7 @@ public partial class MainWindow : Window
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
+            Title = "Save as",
             DefaultExtension = "docx",
             SuggestedStartLocation = await StartFolder(),
             FileTypeChoices = [Docx],
@@ -496,8 +505,12 @@ public partial class MainWindow : Window
         }
     }
 
+    // The release build stamps the version in; anything after "+" is the commit it was built from.
+    private static string AppVersion =>
+        typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "unknown";
+
     private Task ShowAbout() =>
-        ShowDialog(Tone.Brand, "Taliesin", "A word processor for Linux desktop.\n\n" +
+        ShowDialog(Tone.Brand, "Taliesin", $"Version {AppVersion}\n\nA word processor for Linux desktop.\n\n" +
             "Includes the Atkinson Hyperlegible Next font, copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors, " +
             "under the SIL Open Font License 1.1 (openfontlicense.org).", "Close");
 

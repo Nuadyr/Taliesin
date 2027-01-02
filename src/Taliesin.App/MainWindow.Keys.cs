@@ -56,7 +56,8 @@ public partial class MainWindow
     /// <summary>Enter in the find or replace box. Everything else is left to the box, so editing keys work as usual there.</summary>
     private bool FindBarKey(KeyModifiers modifiers, Key key, TextBox? box)
     {
-        if (key != Key.Enter) return false;
+        // Other text boxes, such as the font size, answer Enter themselves.
+        if (key != Key.Enter || (box != FindBox && box != ReplaceBox)) return false;
         if (modifiers == Shift) FindNext(true);
         else if (box == ReplaceBox) ReplaceCurrent();
         else FindNext(false);

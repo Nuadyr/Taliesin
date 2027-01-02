@@ -489,9 +489,10 @@ public sealed partial class DocxPackage
         "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg", "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange"
     ];
 
-    private const int DefaultHalfPoints = 22;
-    private const int SmallestHalfPoints = 8;
-    private const int LargestHalfPoints = 144;
+    /// <summary>The size assumed for text that gives none, and the limits of the sizes that can be set. Two half-points make a point.</summary>
+    public const int DefaultHalfPoints = 22;
+    public const int SmallestHalfPoints = 8;
+    public const int LargestHalfPoints = 144;
 
     private static int Rank(string[] order, string name)
     {
@@ -648,6 +649,18 @@ public sealed partial class DocxPackage
         IsDirty = true;
     }
 
+    /// <summary>Sets the size of the text in a range, in half-points (24 = 12 point), within the limits.</summary>
+    public void SetFontSize(int index, int start, int end, int halfPoints) => ForRuns(index, start, end, run =>
+    {
+        var size = Math.Clamp(halfPoints, SmallestHalfPoints, LargestHalfPoints);
+        var properties = RunProperties(run);
+        foreach (var name in new[] { "sz", "szCs" })
+        {
+            properties.Element(_w + name)?.Remove();
+            PutInOrder(properties, new XElement(_w + name, new XAttribute(_w + "val", size)), RunOrder);
+        }
+    });
+
     /// <summary>Aligns a paragraph: "left", "center", "right" or "both" (justified).</summary>
     public void SetAlignment(int index, string align)
     {
@@ -729,11 +742,22 @@ public sealed partial class DocxPackage
         if (name is not null) PutInOrder(RunProperties(run), new XElement(_w + "highlight", new XAttribute(_w + "val", name)), RunOrder);
     });
 
-    public void SetCharacterStyle(int index, int start, int end, string? id) => ForRuns(index, start, end, run =>
+    /// <summary>
+    /// Gives a range a character style, which is one of <see cref="AvailableCharacterStyles"/>, adding its definition to
+    /// the file when it lacks one. A null id takes the style off.
+    /// </summary>
+    public void SetCharacterStyle(int index, int start, int end, string? id)
     {
-        run.Element(_w + "rPr")?.Element(_w + "rStyle")?.Remove();
-        if (id is not null) PutInOrder(RunProperties(run), new XElement(_w + "rStyle", new XAttribute(_w + "val", id)), RunOrder);
-    });
+        var (_, lo, hi) = Bounds(index, start, end);
+        if (lo == hi) return;
+        var resolved = id is null ? null : ResolveCharacterStyle(id);
+        if (id is not null && resolved is null) return;
+        ForRuns(index, start, end, run =>
+        {
+            run.Element(_w + "rPr")?.Element(_w + "rStyle")?.Remove();
+            if (resolved is not null) PutInOrder(RunProperties(run), new XElement(_w + "rStyle", new XAttribute(_w + "val", resolved)), RunOrder);
+        });
+    }
 
     // ---- Page layout ----
 

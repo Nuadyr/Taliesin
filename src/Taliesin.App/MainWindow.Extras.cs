@@ -34,7 +34,8 @@ public partial class MainWindow
     private const string Shortcuts =
         "Ctrl+N new, Ctrl+O open, Ctrl+S save, F12 save as\n" +
         "Ctrl+F find, Ctrl+H replace, F3 next match\n" +
-        "Ctrl+Z undo, Ctrl+Y redo\n" +
+        "Ctrl+Z undo, Ctrl+Y redo, Ctrl+A select all\n" +
+        "Ctrl+X cut, Ctrl+C copy, Ctrl+V paste\n" +
         "Ctrl+B bold, Ctrl+I italic, Ctrl+U underline\n" +
         "Ctrl+L, E, R, J align left, centre, right, justify\n" +
         "Ctrl+Enter line break\n" +

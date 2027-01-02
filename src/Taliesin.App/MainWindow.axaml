@@ -46,35 +46,41 @@
           <local:RibbonGroup Header="Font">
             <StackPanel Spacing="{DynamicResource RibbonGap}">
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <local:SearchComboBox x:Name="FontBox" Width="272" PlaceholderText="Font" SelectionChanged="OnFontChanged"
+                <local:SearchComboBox x:Name="FontBox" Width="226" PlaceholderText="Font" SelectionChanged="OnFontChanged"
                           ToolTip.Tip="Font" AutomationProperties.Name="Font" />
-                <Button x:Name="LargerButton" Classes="ribbon" AutomationProperties.Name="Larger text">
+                <Grid Width="64" ColumnDefinitions="*,Auto">
+                  <TextBox x:Name="SizeBox" Classes="size" ToolTip.Tip="Font size in points. Press Enter to apply." AutomationProperties.Name="Font size" />
+                  <Button x:Name="SizeListButton" Grid.Column="1" Classes="ribbon drop" ToolTip.Tip="Choose a size" AutomationProperties.Name="Choose a font size">
+                    <Path Data="M0 0L4 4L8 0" Stroke="{DynamicResource OnSurface}" StrokeThickness="1.5" />
+                  </Button>
+                </Grid>
+                <Button x:Name="LargerButton" Classes="ribbon narrow" AutomationProperties.Name="Larger text">
                   <TextBlock Text="A+" />
                 </Button>
-                <Button x:Name="SmallerButton" Classes="ribbon" AutomationProperties.Name="Smaller text">
+                <Button x:Name="SmallerButton" Classes="ribbon narrow" AutomationProperties.Name="Smaller text">
                   <TextBlock Text="A−" />
                 </Button>
               </WrapPanel>
               <WrapPanel ItemSpacing="{DynamicResource RibbonGap}" LineSpacing="{DynamicResource RibbonGap}">
-                <Button x:Name="BoldButton" Classes="ribbon" AutomationProperties.Name="Bold">
+                <local:RibbonToggle x:Name="BoldButton" Classes="ribbon" AutomationProperties.Name="Bold">
                   <TextBlock Text="B" FontWeight="Bold" />
-                </Button>
-                <Button x:Name="ItalicButton" Classes="ribbon" AutomationProperties.Name="Italic">
+                </local:RibbonToggle>
+                <local:RibbonToggle x:Name="ItalicButton" Classes="ribbon" AutomationProperties.Name="Italic">
                   <TextBlock Text="I" FontStyle="Italic" />
-                </Button>
-                <Button x:Name="UnderlineButton" Classes="ribbon" AutomationProperties.Name="Underline">
+                </local:RibbonToggle>
+                <local:RibbonToggle x:Name="UnderlineButton" Classes="ribbon" AutomationProperties.Name="Underline">
                   <TextBlock Text="U" TextDecorations="Underline" />
-                </Button>
+                </local:RibbonToggle>
                 <Grid>
                   <local:SearchComboBox x:Name="ColourBox" Classes="swatch" Width="56" SelectionChanged="OnColourChanged" ToolTip.Tip="Text colour" AutomationProperties.Name="Text colour" PlaceholderText="Text colour" />
-                  <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
+                  <StackPanel Classes="face" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="A" HorizontalAlignment="Center" />
                     <Border x:Name="ColourBar" Height="3" Background="{DynamicResource OnSurface}" />
                   </StackPanel>
                 </Grid>
                 <Grid>
                   <local:SearchComboBox x:Name="HighlightBox" Classes="swatch" Width="56" SelectionChanged="OnHighlightChanged" ToolTip.Tip="Highlight colour" AutomationProperties.Name="Highlight colour" PlaceholderText="Highlight colour" />
-                  <StackPanel IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
+                  <StackPanel Classes="face" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Width="18">
                     <TextBlock Text="ab" HorizontalAlignment="Center" />
                     <Border Height="3" Background="#FFFF00" />
                   </StackPanel>
@@ -132,7 +138,8 @@
         </WrapPanel>
       </TabItem>
       <TabItem Header="Page layout" Theme="{DynamicResource RibbonTab}">
-        <WrapPanel Background="{DynamicResource Surface}">
+        <Border Background="{DynamicResource Surface}">
+        <WrapPanel x:Name="PageBar" IsEnabled="False">
           <local:RibbonGroup Header="Paper">
             <local:SearchComboBox x:Name="PaperBox" Width="120" PlaceholderText="Custom" SelectionChanged="OnPageChanged" AutomationProperties.Name="Paper size">
               <ComboBoxItem Content="Letter" />
@@ -155,6 +162,7 @@
             </local:SearchComboBox>
           </local:RibbonGroup>
         </WrapPanel>
+        </Border>
       </TabItem>
     </TabControl>
     <Border x:Name="FindBar" DockPanel.Dock="Top" IsVisible="False" Background="{DynamicResource SurfaceContainer}" Padding="16,8">

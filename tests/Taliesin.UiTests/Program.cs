@@ -1,8 +1,13 @@
 using System.IO.Compression;
+using System.Reflection;
 using Avalonia;
+using Avalonia.Automation.Peers;
+using Avalonia.Automation.Provider;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -786,6 +791,205 @@ foreach (var (box, letters, match) in new[] { ("ColourBox", "bla", "Black"), ("H
     Check(list.IsDropDownOpen && Highlighted() == match && Untouched(), $"typing in {box} only searches it");
     Key(PhysicalKey.Escape, None);
 }
+
+// A closed drop-down that still has the keyboard changes nothing on an arrow key or the scroll wheel.
+third.LoadDocument(fontSample);
+Dispatcher.UIThread.RunJobs();
+SelectBrown();
+foreach (var name in new[] { "FontBox", "ColourBox", "PaperBox" })
+{
+    var list = Part<ComboBox>(name);
+    // The Page layout tab holds PaperBox.
+    if (name == "PaperBox") Part<TabControl>("RibbonTabs").SelectedIndex = 1;
+    Dispatcher.UIThread.RunJobs();
+    list.Focus(NavigationMethod.Tab);
+    var before = list.SelectedItem;
+    var over = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height / 2), third)!.Value;
+    third.MouseWheel(over, new Vector(0, -1));
+    third.MouseWheel(over, new Vector(0, 1));
+    Dispatcher.UIThread.RunJobs();
+    Check(list.IsFocused && !list.IsDropDownOpen && list.SelectedItem == before && Untouched(), $"scrolling over the closed {name} changes nothing");
+    Key(PhysicalKey.ArrowDown, None);
+    Check(list.IsDropDownOpen && list.SelectedItem == before && Untouched(), $"Down opens {name} without choosing");
+    Key(PhysicalKey.ArrowDown, None);
+    Check(list.IsDropDownOpen && list.SelectedItem == before && Untouched(), $"arrows move through {name} without choosing");
+    Key(PhysicalKey.Escape, None);
+    list.Focus(NavigationMethod.Tab);
+    Key(PhysicalKey.ArrowUp, None);
+    Check(list.IsDropDownOpen && list.SelectedItem == before && Untouched(), $"Up opens {name} without choosing");
+    Key(PhysicalKey.Escape, None);
+}
+Part<TabControl>("RibbonTabs").SelectedIndex = 0;
+Dispatcher.UIThread.RunJobs();
+
+// The font and colour boxes follow the selected text and the caret, not the paragraph as a whole.
+string? FontShown() => (Part<ComboBox>("FontBox").SelectedItem as ComboBoxItem)?.Tag as string;
+string? ColourShown() => (Part<ComboBox>("ColourBox").SelectedItem as ComboBoxItem)?.Tag as string;
+void Put(int from, int? to = null)
+{
+    page.Select(Pos(0, from), Pos(0, to ?? from));
+    Dispatcher.UIThread.RunJobs();
+}
+SelectBrown();
+var ownFont = FontShown();
+third.ApplyFont("C059");
+third.ApplyColour("C00000");
+Dispatcher.UIThread.RunJobs();
+Check(FontShown() == "C059" && ColourShown() == "C00000", "after choosing for one word the boxes show the choice");
+Put(0, 3);
+Check(FontShown() == ownFont && ownFont != "C059" && ColourShown() == DocxPackage.AutomaticColour, "other text shows its own font and colour");
+Put(0, Fox.Length);
+Check(FontShown() is null && ColourShown() is null, "a mixed selection leaves the boxes empty");
+Put(Fox.IndexOf("brown") + 2);
+Check(FontShown() == "C059" && ColourShown() == "C00000", "the caret in a word shows its font and colour");
+Put(Fox.IndexOf("brown"));
+Check(FontShown() == ownFont, "at a change of font the boxes show the text before the caret");
+Put(Fox.Length);
+third.ApplyFont("C059");
+Dispatcher.UIThread.RunJobs();
+Check(FontShown() == "C059" && page[0].Text == Fox, "a font waiting for typed text is the one shown");
+third.KeyTextInput("!");
+Dispatcher.UIThread.RunJobs();
+Check(FontShown() == "C059" && page[0].Text == Fox + "!", "the typed text has that font and the box still says so");
+
+// An exact font size can be typed or picked, and applies only when asked for.
+void Reload()
+{
+    third.LoadDocument(fontSample);
+    Dispatcher.UIThread.RunJobs();
+}
+string Said() => Part<TextBlock>("Status").Text ?? string.Empty;
+Reload();
+var sizeBox = Part<TextBox>("SizeBox");
+int? SizeAt(int offset) => page[0].Spans.First(s => s.Start <= offset && offset < s.Start + s.Length).HalfPoints;
+void IntoSizeBox()
+{
+    sizeBox.Focus(NavigationMethod.Tab);
+    Dispatcher.UIThread.RunJobs();
+}
+SelectBrown();
+Check(sizeBox.Text == "11", "the size box shows the size of the selection");
+Part<ComboBox>("FontBox").Focus(NavigationMethod.Tab);
+Key(PhysicalKey.Tab, None);
+var afterFont = third.FocusManager!.GetFocusedElement();
+Key(PhysicalKey.Tab, None);
+Check(afterFont == sizeBox && third.FocusManager!.GetFocusedElement() == Part<Button>("SizeListButton"), "Tab goes from Font to the size box, then its list");
+IntoSizeBox();
+Letters("13.5");
+Check(sizeBox.Text == "13.5" && Untouched(), "typing a size applies nothing until Enter");
+Key(PhysicalKey.Enter, None);
+Check(page[0].Text == Fox && SizeAt(10) == 27 && page.IsFocused && Said() == "13.5 point text for the selection.", "Enter sets the exact size and returns to the document");
+IntoSizeBox();
+Letters("200");
+Key(PhysicalKey.Enter, None);
+Check(sizeBox.IsFocused && SizeAt(10) == 27 && Said().StartsWith("Type a size"), "a size out of range is refused");
+Key(PhysicalKey.Escape, None);
+Check(page.IsFocused && sizeBox.Text == "13.5", "Escape puts the size back");
+((MenuFlyout)Part<Button>("SizeListButton").Flyout!).Items.OfType<MenuItem>().Single(i => (string?)i.Header == "24")
+    .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+Dispatcher.UIThread.RunJobs();
+Check(SizeAt(10) == 48 && sizeBox.Text == "24" && page.IsFocused, "a size can be picked from the list");
+Put(Fox.Length);
+IntoSizeBox();
+Letters("40");
+Key(PhysicalKey.Enter, None);
+Check(sizeBox.Text == "40" && page[0].Text == Fox, "a size waiting for typed text is the one shown");
+third.Commands.Single(c => c.Title == "Larger text").Run();
+Dispatcher.UIThread.RunJobs();
+Check(sizeBox.Text == "41", "Larger text adds to a waiting size");
+third.KeyTextInput("!");
+Dispatcher.UIThread.RunJobs();
+Check(SizeAt(Fox.Length) == 82 && sizeBox.Text == "41", "typed text takes the waiting size");
+
+// Bold, italic and underline show when they are on.
+Reload();
+var toggles = new[] { "BoldButton", "ItalicButton", "UnderlineButton" }.Select(name => Part<ToggleButton>(name)).ToArray();
+bool All(bool on) => toggles.All(t => t.IsChecked == on);
+SelectBrown();
+Check(All(false), "plain text shows bold, italic and underline off");
+Key(PhysicalKey.B, Ctrl);
+Key(PhysicalKey.I, Ctrl);
+Key(PhysicalKey.U, Ctrl);
+Check(All(true) && page[0].Text == Fox, "Ctrl+B, Ctrl+I and Ctrl+U show their buttons as on");
+Check(ControlAutomationPeer.CreatePeerForElement(toggles[0]).GetProvider<IToggleProvider>()?.ToggleState == ToggleState.On, "assistive technology is told that Bold is on");
+Put(0, 3);
+Check(All(false), "other text shows them off");
+SelectBrown();
+ClickOn(toggles[0]);
+Check(toggles[0].IsChecked == false && toggles[1].IsChecked == true, "clicking Bold turns it off");
+Put(Fox.Length);
+Key(PhysicalKey.B, Ctrl);
+Check(toggles[0].IsChecked == true && page[0].Text == Fox, "bold waiting for typed text shows as on");
+
+// Text style offers styles in a file that has none of its own.
+Reload();
+var textStyle = Part<ComboBox>("CharacterStyleBox");
+Check(textStyle.Items.OfType<ComboBoxItem>().Select(i => (string)i.Content!).SequenceEqual(["No text style", "Strong", "Emphasis", "Intense emphasis"]), "Text style offers styles");
+SelectBrown();
+ClickOn(textStyle);
+Letters("str");
+Key(PhysicalKey.Enter, None);
+Check(toggles[0].IsChecked == true && page[0].Text == Fox, "Strong makes the selection bold");
+
+// Any text colour can be chosen.
+Reload();
+var colourList = Part<ComboBox>("ColourBox");
+var popup = Part<IrisDialog>("Dialog");
+ColourPicker Custom()
+{
+    SelectBrown();
+    colourList.SelectedItem = colourList.Items.OfType<ComboBoxItem>().Single(i => (string?)i.Tag == "custom");
+    Dispatcher.UIThread.RunJobs();
+    return popup.GetVisualDescendants().OfType<ColourPicker>().Single();
+}
+string? ColourAt(int offset) => page[0].Spans.First(s => s.Start <= offset && offset < s.Start + s.Length).Colour;
+var picker = Custom();
+Check(popup.IsVisible && picker.Hex == "000000" && picker.HexBox.IsFocused, "Custom colour opens a picker, ready for digits");
+Letters("#336699");
+Check(picker.Hex == "336699" && Untouched(), "typed digits set the picker's colour");
+Key(PhysicalKey.Enter, None);
+Check(!popup.IsVisible && ColourAt(10) == "336699" && page[0].Text == Fox && page.IsFocused, "Enter applies the custom colour");
+Check(Part<Border>("ColourBar").Background is ISolidColorBrush used && used.Color == Color.Parse("#336699"), "the bar under the A shows it");
+picker = Custom();
+picker.GetVisualDescendants().OfType<Slider>().First().Value = 255;
+Dispatcher.UIThread.RunJobs();
+Check(picker.HexBox.Text == "#FF6699", "the sliders and the digits agree");
+Key(PhysicalKey.Escape, None);
+Check(!popup.IsVisible && ColourAt(10) == "336699", "Escape leaves the colour as it was");
+
+// About gives the version, and F1 the editing shortcuts.
+string Opened(string command)
+{
+    third.Commands.Single(c => c.Title == command).Run();
+    Dispatcher.UIThread.RunJobs();
+    var text = popup.FindControl<TextBlock>("Body")!.Text!;
+    Key(PhysicalKey.Escape, None);
+    return text;
+}
+var version = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+Check(Opened("About Taliesin").StartsWith($"Version {version}\n"), "About shows the version");
+var help = Opened("Keyboard shortcuts");
+Check(new[] { "Ctrl+A select all", "Ctrl+X cut", "Ctrl+C copy", "Ctrl+V paste" }.All(help.Contains), "F1 lists select all, cut, copy and paste");
+
+// With no document the formatting controls are all off, and the ribbon starts on one row.
+var empty = new MainWindow(versions, new RecoveryStore(Path.Combine(data, "recovery-empty")), offerRecovery: false) { Width = 960, Height = 720 };
+empty.Show();
+Dispatcher.UIThread.RunJobs();
+Control[] Formatting() =>
+[
+    empty.FindControl<ComboBox>("FontBox")!, empty.FindControl<TextBox>("SizeBox")!, empty.FindControl<Button>("BoldButton")!,
+    empty.FindControl<ComboBox>("ColourBox")!, empty.FindControl<ComboBox>("HighlightBox")!, empty.FindControl<ComboBox>("CharacterStyleBox")!,
+    .. empty.GetVisualDescendants().OfType<StackPanel>().Where(panel => panel.Classes.Contains("face"))
+];
+Check(Formatting() is { Length: 8 } off && off.All(c => !c.IsEffectivelyEnabled) && off[^1].Opacity < 1, "with no document the formatting controls are off and look it");
+Check(!empty.FindControl<WrapPanel>("PageBar")!.IsEnabled, "page layout is off with no document");
+empty.LoadDocument(fontSample);
+Dispatcher.UIThread.RunJobs();
+Check(Formatting().All(c => c.IsEffectivelyEnabled) && empty.FindControl<WrapPanel>("PageBar")!.IsEnabled, "a document turns them on");
+var rows = empty.GetVisualDescendants().OfType<RibbonGroup>().Where(group => group.IsEffectivelyVisible)
+    .Select(group => group.TranslatePoint(default, empty)!.Value.Y).ToList();
+Check(rows.Count == 4 && rows.Distinct().Count() == 1, "at the starting size the Home ribbon is one row");
+empty.Close();
 third.LoadDocument(sample);
 third.Close();
 

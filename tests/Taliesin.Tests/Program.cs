@@ -201,9 +201,9 @@ Check(DocxPackage.Load(unsectionedPath).GetPage().Width == 11906 && MainXml(unse
 
 // Paragraph styles, fonts and colours, lists.
 const string Three = "<w:p><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r></w:p><w:p><w:r><w:t>Three</w:t></w:r></w:p>";
-var styledPath = Path.Combine(folder, "styled.docx");
-WriteDocx(styledPath, $"<w:document {Ns}><w:body>{Three}</w:body></w:document>");
-var styling = DocxPackage.Load(styledPath);
+var characterStylesPath = Path.Combine(folder, "styled.docx");
+WriteDocx(characterStylesPath, $"<w:document {Ns}><w:body>{Three}</w:body></w:document>");
+var styling = DocxPackage.Load(characterStylesPath);
 Check(styling.AvailableStyles().Select(s => s.Name).SequenceEqual(["Normal", "Title", "Heading 1", "Heading 2", "Heading 3", "Heading 4", "Heading 5", "Heading 6"]), "the standard styles are offered");
 Check(!styling.PendingParts().Any(), "nothing pending before an edit");
 Check(styling.SetParagraphStyle(0, "Heading1"), "a heading style is applied");
@@ -282,7 +282,7 @@ WriteDocx(themedPath, $"<w:document {Ns}><w:body><w:p><w:r><w:rPr><w:rFonts w:as
 var themed = DocxPackage.Load(themedPath);
 Check(themed.Formats()[0].Font == "Calibri Light" && themed.FontsInUse().SequenceEqual(["Calibri Light"]), "theme fonts are looked up");
 
-var listing = DocxPackage.Load(styledPath);
+var listing = DocxPackage.Load(characterStylesPath);
 Check(listing.SetList([0, 1], ListKind.Bullet), "bullets are applied");
 Check(listing.Formats()[0].List is { Kind: ListKind.Bullet, Level: 0, Text: "•" } && listing.Formats()[1].List?.Text == "•" && listing.Formats()[2].List is null, "bullets read back");
 Check(listing.Formats()[0].List!.LeftTwips == 720 && listing.Formats()[0].List!.HangingTwips == 360, "a bullet has a hanging indent");
@@ -302,14 +302,14 @@ Check(numberingXml.IndexOf("<w:abstractNum ", StringComparison.Ordinal) < number
 Check(MainXml(listPath).Contains("<w:numPr><w:ilvl w:val=\"0\" /><w:numId w:val=\"2\" /></w:numPr>"), "a paragraph names its list");
 Check(DocxPackage.Load(listPath).Formats()[2].List?.Text == "2.", "a saved list reads back");
 
-var restarting = DocxPackage.Load(styledPath);
+var restarting = DocxPackage.Load(characterStylesPath);
 restarting.SetList([0, 1], ListKind.Number);
 restarting.SetList([2], ListKind.Number);
 Check(restarting.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", "2.", "3."]), "adjacent numbered paragraphs form one list");
 restarting.SetList([1], ListKind.None);
 restarting.SetList([1], ListKind.None);
 Check(restarting.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", null, "2."]), "a list continues after a gap until restarted");
-var separate = DocxPackage.Load(styledPath);
+var separate = DocxPackage.Load(characterStylesPath);
 separate.SetList([0], ListKind.Number);
 separate.SetList([2], ListKind.Number);
 Check(separate.Formats().Select(f => f.List?.Text).SequenceEqual(["1.", null, "1."]), "a separate numbered list starts again at 1");
@@ -603,6 +603,21 @@ Check(Paginator.Flow([Lines(5), Lines(1, true)], 50)[1].Single().Page == 1, "a b
 Check(Paginator.Flow([Lines(5), Lines(1)], 50)[1].Single() == new PageSegment(1, 0, 1, 0, 0, 10), "a full page sends the next paragraph on with no gap above it");
 Check(Paginator.Flow([Lines(12)], 50)[0].Select(s => (s.Page, s.LineCount)).SequenceEqual([(0, 5), (1, 5), (2, 2)]), "a long paragraph covers several pages");
 Check(Paginator.Flow([new PageBlock([80, 80], 0, false)], 50)[0].Select(s => s.Page).SequenceEqual([0, 1]), "a line taller than the page gets its own");
+
+// Exact sizes, and the standard character styles added to a file that lacks them.
+var styled = DocxPackage.CreateBlank();
+styled.EditParagraphText(0, "Size and style");
+styled.SetFontSize(0, 0, 4, 27);
+styled.SetFontSize(0, 5, 8, 999);
+Check(styled.Spans(0).Any(s => s.HalfPoints == 27) && styled.Spans(0).Any(s => s.HalfPoints == DocxPackage.LargestHalfPoints), "an exact size is kept and held to the limits");
+Check(styled.AvailableCharacterStyles().Select(s => s.Name).SequenceEqual(["Strong", "Emphasis", "Intense emphasis"]), "standard character styles are offered");
+styled.SetCharacterStyle(0, 9, 14, "Strong");
+styled.SetCharacterStyle(0, 0, 4, "Emphasis");
+var standardStylesPath = Path.Combine(folder, "styled.docx");
+styled.Save(standardStylesPath);
+var restyledBack = DocxPackage.Load(standardStylesPath);
+Check(restyledBack.IsFormatted(0, 9, 14, RunFormat.Bold) && restyledBack.IsFormatted(0, 0, 4, RunFormat.Italic), "character styles survive saving");
+Check(restyledBack.AvailableCharacterStyles().Count == 3, "a style added to the file isn't offered twice");
 
 Directory.Delete(folder, recursive: true);
 Console.WriteLine("All checks passed.");

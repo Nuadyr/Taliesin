@@ -8,9 +8,9 @@ using Avalonia.Threading;
 namespace Taliesin.App;
 
 /// <summary>
-/// A drop-down where typing only looks through the list. The standard one chooses each match as you type, which here
-/// formats the document and hands the keyboard back to it, so the next letter replaces the selected text.
-/// This one highlights the match instead; a click or Enter chooses it.
+/// A drop-down that only changes when an item is chosen from its open list, by a click or Enter. The standard one also
+/// chooses as you type, press an arrow key or scroll over it. Here each of those formats the document and hands the
+/// keyboard back to it, so the next letter typed replaces the selected text.
 /// </summary>
 public sealed class SearchComboBox : ComboBox
 {
@@ -32,6 +32,24 @@ public sealed class SearchComboBox : ComboBox
         if (e.Handled || string.IsNullOrEmpty(e.Text) || e.Text.Any(char.IsControl)) return;
         e.Handled = true;
         Search(e.Text);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        // On a closed drop-down the arrows would choose the next item. They open the list to be looked through instead.
+        if (!e.Handled && !IsDropDownOpen && e.Key is Key.Up or Key.Down)
+        {
+            e.Handled = true;
+            SetCurrentValue(IsDropDownOpenProperty, true);
+            return;
+        }
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        // Closed, the wheel would choose the next item.
+        if (IsDropDownOpen) base.OnPointerWheelChanged(e);
     }
 
     public override bool UpdateSelectionFromEvent(Control container, RoutedEventArgs eventArgs)
